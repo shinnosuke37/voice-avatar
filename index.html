@@ -790,6 +790,8 @@
           $("mode1").setAttribute("aria-pressed", n===1 ? "true" : "false");
           $("mode2").setAttribute("aria-pressed", n===2 ? "true" : "false");
           stage.classList.toggle("one", n===1);
+          units[0].unit.style.order = n===2 ? "2" : "";
+          units[1].unit.style.order = n===2 ? "1" : "";
           units[1].unit.style.display = n===1 ? "none" : "";
           $("spkCard1").style.display = n===1 ? "none" : "";
         }
