@@ -473,8 +473,13 @@
             speakers[i].zoom = parseFloat(e.target.value);
             layoutPhoto(i);
           });
-          $("dev" + i).addEventListener("change", function(e){
+          $("dev" + i).addEventListener("change", async function(e){
             speakers[i].deviceId = e.target.value;
+            if(running && speakers[i].stream){
+              stopSpeaker(i);
+              try { await startSpeaker(i); }
+              catch(err){ showAudioAlert("話者" + (i+1) + "（" + speakers[i].name + "）の入力を切り替えられませんでした。" + errMessage(err), "warn"); }
+            }
           });
           $("photoFile" + i).addEventListener("change", function(e){
             var file = e.target.files && e.target.files[0];
