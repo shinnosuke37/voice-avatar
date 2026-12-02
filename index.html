@@ -1,0 +1,838 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>リアルタイム音声アバター単独版</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet" />
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+      * { box-sizing: border-box; }
+      :root{
+        --bg:#eef0f3; --panel:#ffffff; --ink:#1c2430; --muted:#5b6675; --line:#d7dce3;
+        --accent:#0284c7; --accent-ink:#ffffff; --warn-bg:#fef2f2; --warn-ink:#991b1b; --warn-line:#fecaca;
+        --ok-bg:#ecfdf5; --ok-ink:#065f46; --ok-line:#a7f3d0;
+        --stage-bg:#101623;
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --bg:#0d1117; --panel:#161c26; --ink:#e8edf4; --muted:#9aa7b8; --line:#2a3444;
+          --accent:#38bdf8; --accent-ink:#082f49; --warn-bg:#2b1414; --warn-ink:#fca5a5; --warn-line:#7f1d1d;
+          --ok-bg:#0d2620; --ok-ink:#6ee7b7; --ok-line:#065f46;
+          --stage-bg:#101623;
+        }
+      }
+      html,body{ margin:0; padding:0; }
+      body{
+        font-family:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;
+        background:var(--bg); color:var(--ink); line-height:1.6;
+      }
+      .layout{ display:flex; gap:20px; align-items:flex-start; max-width:1560px; margin:0 auto; padding:16px; }
+      .stage-col{ flex:1 1 auto; min-width:0; }
+      .panel{ flex:0 0 400px; width:400px; max-width:100%; display:flex; flex-direction:column; gap:14px; }
+      @media (max-width: 1020px){
+        .layout{ flex-direction:column; align-items:stretch; }
+        .stage-col{ width:100%; }
+        .panel{ flex:none; width:100%; }
+      }
+
+      /* ---------- stage ---------- */
+      .stage-wrap{ position:relative; }
+      .stage{
+        position:relative; width:100%; aspect-ratio:16/9; min-height:340px;
+        background:var(--stage-bg); border-radius:14px; overflow:hidden;
+        display:flex; flex-direction:column; align-items:center;
+        box-shadow:0 10px 34px rgba(2,8,23,.35);
+      }
+      .stage.has-bgimg{ background-size:cover; background-position:center; }
+      .stage .scrim{ position:absolute; inset:0; background:rgba(5,10,20,.28); pointer-events:none; }
+      .stage-head{ position:relative; z-index:3; text-align:center; padding:22px 56px 0; width:100%; }
+      .stage-logo{ max-height:52px; max-width:240px; object-fit:contain; display:none; margin:0 auto 4px; }
+      .stage-title{ color:#fff; font-weight:900; font-size:clamp(18px,2.6vw,34px); letter-spacing:.04em; text-shadow:0 2px 14px rgba(0,0,0,.55); margin:0; word-break:break-word; }
+      .stage-theme{ color:rgba(255,255,255,.92); font-weight:700; font-size:clamp(12px,1.4vw,18px); margin:2px 0 0; text-shadow:0 1px 10px rgba(0,0,0,.6); word-break:break-word; }
+      .avatars{ position:relative; z-index:2; flex:1; width:100%; display:flex; align-items:center; justify-content:center; gap:6%; padding:6px 4% 26px; }
+      .avatar-unit{ display:flex; flex-direction:column; align-items:center; gap:2px; width:min(34%, 340px); }
+      .stage.one .avatar-unit{ width:min(38%, 360px); }
+      .avatar-unit svg{ width:100%; height:auto; display:block; cursor:grab; touch-action:none; }
+      .avatar-unit svg:active{ cursor:grabbing; }
+      .avatar-name{ color:#fff; font-weight:900; font-size:clamp(14px,1.8vw,24px); text-shadow:0 2px 10px rgba(0,0,0,.65); text-align:center; word-break:break-word; }
+      .avatar-state{ color:rgba(255,255,255,.75); font-size:12px; font-weight:700; min-height:1.2em; text-shadow:0 1px 6px rgba(0,0,0,.6); }
+      .exit-stage{ position:absolute; top:10px; right:10px; z-index:5; display:none; background:rgba(10,15,26,.78); color:#fff; border:1px solid rgba(255,255,255,.35); border-radius:8px; padding:6px 14px; font-weight:700; cursor:pointer; }
+      body.stage-only .panel{ display:none; }
+      body.stage-only .layout{ max-width:none; padding:0; }
+      body.stage-only .stage{ border-radius:0; height:100vh; height:100dvh; aspect-ratio:auto; }
+      body.stage-only .exit-stage{ display:block; }
+      body.stage-only .stage-head, .stage:fullscreen .stage-head{ padding-top:56px; }
+      .stage:fullscreen{ border-radius:0; }
+      .stage:fullscreen .exit-stage{ display:block; }
+
+      /* ---------- panel ---------- */
+      .card{ background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 16px 16px; }
+      .card h2{ font-size:16px; font-weight:900; margin:0 0 10px; }
+      .card h3{ font-size:14px; font-weight:900; margin:14px 0 6px; }
+      .card p{ margin:6px 0; font-size:13.5px; }
+      .muted{ color:var(--muted); font-size:13px; }
+      label.f{ display:block; font-size:13px; font-weight:700; margin:10px 0 4px; }
+      input[type="text"], select{ width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--ink); font:inherit; font-size:14px; }
+      input[type="file"]{ width:100%; font-size:13px; padding:6px 0; }
+      input[type="color"]{ width:56px; height:36px; padding:2px; border:1px solid var(--line); border-radius:8px; background:var(--panel); }
+      input[type="range"]{ width:100%; }
+      .row{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+      .row > *{ flex:0 0 auto; }
+      .grow{ flex:1 1 auto !important; }
+      .btn{ border:1px solid var(--line); background:var(--panel); color:var(--ink); border-radius:9px; padding:9px 16px; font:inherit; font-weight:700; font-size:14px; cursor:pointer; min-height:44px; }
+      .btn:hover{ border-color:var(--muted); }
+      .btn.primary{ background:var(--accent); border-color:var(--accent); color:var(--accent-ink); width:100%; font-size:16px; font-weight:900; padding:12px; }
+      .btn.toggle[aria-pressed="true"]{ background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
+      .btn.small{ min-height:38px; padding:6px 12px; font-size:13px; }
+      .seg{ display:flex; gap:8px; }
+      .seg .btn{ flex:1; }
+      .alert{ border-radius:9px; padding:10px 12px; font-size:13.5px; margin:10px 0; border:1px solid; display:none; white-space:pre-wrap; word-break:break-word; }
+      .alert.warn{ background:var(--warn-bg); color:var(--warn-ink); border-color:var(--warn-line); display:block; }
+      .alert.ok{ background:var(--ok-bg); color:var(--ok-ink); border-color:var(--ok-line); display:block; }
+      .result-box{ border:1px solid var(--line); border-radius:9px; padding:10px 12px; font-size:13.5px; margin-top:10px; white-space:pre-wrap; word-break:break-word; min-height:3em; }
+      .result-box .warn-line{ color:var(--warn-ink); font-weight:700; }
+      .meter{ height:10px; background:var(--line); border-radius:99px; overflow:hidden; margin:4px 0 2px; }
+      .meter > i{ display:block; height:100%; width:0%; background:var(--accent); border-radius:99px; transition:width .06s linear; }
+      .spk-head{ display:flex; align-items:center; gap:8px; }
+      .dot{ width:14px; height:14px; border-radius:50%; flex:0 0 auto; }
+      .status-line{ font-size:13px; margin:4px 0; white-space:pre-wrap; word-break:break-word; }
+      .status-line.err{ color:var(--warn-ink); font-weight:700; }
+      .status-line.ok{ color:var(--ok-ink); font-weight:700; }
+      ol.guide{ margin:6px 0 6px 1.2em; padding:0; font-size:13.5px; }
+      ol.guide li{ margin:4px 0; }
+      code{ background:var(--bg); border:1px solid var(--line); border-radius:5px; padding:0 5px; font-size:.92em; }
+      .banner{ border:1px solid var(--warn-line); background:var(--warn-bg); color:var(--warn-ink); border-radius:12px; padding:12px 16px; font-size:14px; margin-bottom:14px; display:none; }
+      .banner.show{ display:block; }
+      .banner strong{ font-weight:900; }
+    </style>
+  </head>
+  <body>
+    <div class="layout">
+      <div class="stage-col">
+        <div class="banner" id="embedBanner">
+          <strong>いまは「埋め込み表示」で開かれています。</strong><br />
+          埋め込み表示では、ブラウザ設定でマイクを許可していても、このページまでマイクが届かないことがあります（前回の再読み込み結果でも、許可が「ブロックされています」のままでした）。<br />
+          このページは<strong>Chromeの独立したタブで単独表示</strong>して使う版です。Museの画面から離れて、Chromeの新しいタブでこのページだけを開き直してから、下の「入力デバイスを再読み込み」→「音声を開始する」を押してください。
+        </div>
+
+        <div class="stage-wrap">
+          <div class="stage" id="stage">
+            <div class="scrim"></div>
+            <button class="exit-stage" id="exitStageBtn" type="button">配信用モードを終了</button>
+            <div class="stage-head">
+              <img class="stage-logo" id="stageLogo" alt="" />
+              <p class="stage-title" id="stageTitle">番組タイトル</p>
+              <p class="stage-theme" id="stageTheme"></p>
+            </div>
+            <div class="avatars" id="avatars"></div>
+          </div>
+        </div>
+        <p class="muted" style="margin-top:10px;">使い方：Zoomで会話しながら、Chromeでこのページを単独表示で開き、「配信用モード」で全画面にしてZoomで画面共有します。写真は丸の中でドラッグして位置を直せます。</p>
+      </div>
+
+      <div class="panel">
+        <!-- 表示 -->
+        <section class="card">
+          <h2>表示</h2>
+          <div class="seg" role="group" aria-label="人数">
+            <button class="btn toggle" id="mode1" type="button" aria-pressed="false">1人（中央）</button>
+            <button class="btn toggle" id="mode2" type="button" aria-pressed="true">2人（左右）</button>
+          </div>
+          <div style="height:10px"></div>
+          <button class="btn primary" id="stageModeBtn" type="button">配信用モード（ステージだけ全画面）</button>
+          <p class="muted">配信用モードでは設定パネルが隠れます。終わるときはステージ右上のボタンか Esc キーで戻れます。</p>
+        </section>
+
+        <!-- 音声 -->
+        <section class="card">
+          <h2>音声</h2>
+          <button class="btn primary" id="startBtn" type="button">音声を開始する</button>
+          <p class="muted">開始すると、下で選んだ入力ごとに声を測って、その人の丸だけが動きます。相手の声はイヤホンで聞いてください（スピーカーで出すと自分のマイクにも入ってしまいます）。</p>
+          <p class="muted">まずは「1人（中央）」モードで、自分の声だけでテストできます（BlackHoleの準備は不要です）。押すとブラウザがマイク許可を聞いてくるので「許可」を選んでください。</p>
+          <div class="alert" id="audioAlert" role="alert"></div>
+
+          <div class="row" style="margin-top:8px;">
+            <button class="btn" id="reloadBtn" type="button">入力デバイスを再読み込み</button>
+          </div>
+          <div class="result-box" id="reloadResult">再読み込み結果はまだありません。「入力デバイスを再読み込み」を押すと、取れたデバイスとマイク許可の状態がここに残ります。</div>
+          <p class="muted">デバイス名はブラウザのマイク許可がある時だけ表示されます。再読み込みでは、名前を表示するために一度だけマイク許可を確認します。</p>
+
+          <label class="f" for="sens">感度（声への反応の強さ）</label>
+          <input type="range" id="sens" min="0.5" max="3" step="0.1" value="1.4" />
+        </section>
+
+        <!-- 話者 -->
+        <section class="card" id="spkCard0"></section>
+        <section class="card" id="spkCard1"></section>
+
+        <!-- 番組・背景 -->
+        <section class="card">
+          <h2>番組と背景</h2>
+          <label class="f" for="progTitle">番組タイトル</label>
+          <input type="text" id="progTitle" value="" placeholder="例：しんちゃんのラジオ" />
+          <label class="f" for="progTheme">今回のテーマ</label>
+          <input type="text" id="progTheme" value="" placeholder="例：今日のテーマは…" />
+          <label class="f" for="logoFile">ロゴ画像（任意）</label>
+          <input type="file" id="logoFile" accept="image/*" />
+          <div class="row">
+            <div>
+              <label class="f" for="bgColor">背景色</label>
+              <input type="color" id="bgColor" value="#101623" />
+            </div>
+            <div class="grow">
+              <label class="f" for="bgFile">背景画像（任意）</label>
+              <input type="file" id="bgFile" accept="image/*" />
+            </div>
+          </div>
+          <div class="row" style="margin-top:8px;">
+            <button class="btn small" id="clearBgBtn" type="button">背景画像を外す</button>
+            <button class="btn small" id="clearLogoBtn" type="button">ロゴを外す</button>
+          </div>
+          <p class="muted">写真・ロゴ・背景はこのタブを開いている間だけ保持されます。ページを開き直したら入れ直してください。</p>
+        </section>
+
+        <!-- ガイド -->
+        <section class="card">
+          <h2>接続ガイド（Zoomの相手の声を入れる）</h2>
+          <p><strong>設定はすべてホスト（しんちゃん）側だけです。ゲストにお願いすることはありません。</strong>ゲストはいつも通りZoomに入って、カメラオフで話すだけです。</p>
+          <h3>相手の声の取り出し（Mac）</h3>
+          <ol class="guide">
+            <li>無料の仮想オーディオ <strong>BlackHole 2ch</strong> をMacに入れます。</li>
+            <li>「Audio MIDI設定」で<strong>複合出力装置</strong>を作り、イヤホンと BlackHole の両方にチェックを入れます（自分も聞こえて、ページにも声が入る設定です）。</li>
+            <li>Zoomのスピーカーを、その複合出力装置にします。</li>
+            <li>このページで、話者2の「音声入力（マイク）」に BlackHole を選びます。話者1は自分のマイク（MacBook Airの内蔵マイクなど）のままです。</li>
+            <li>「音声を開始する」を押すと、自分の声では左、相手の声では右だけが動きます。</li>
+          </ol>
+          <h3>マイクが反応しないとき</h3>
+          <ol class="guide">
+            <li>このページが<strong>Chromeの独立したタブ（単独表示）</strong>で開かれているか確認してください。Museの画面に埋め込まれた表示では、許可が届かないことがあります。</li>
+            <li>Chromeのアドレスバー左端のアイコン → サイトの設定 → マイクを「許可」にしてください。</li>
+            <li>Mac側：システム設定 → プライバシーとセキュリティ → マイク → Google Chrome をオンにしてください。</li>
+            <li>上の「入力デバイスを再読み込み」を押して、結果ボックスで許可状態と表示方法を確認してください。</li>
+          </ol>
+        </section>
+      </div>
+    </div>
+
+    <script>
+      (function(){
+        "use strict";
+
+        /* ============================== state ============================== */
+        var R = 96;               // avatar base radius in SVG units
+        var BARS = 48;
+        var speakers = [
+          { name:"しんちゃん", color:"#38bdf8", deviceId:"", photo:null, imgW:0, imgH:0,
+            dx:0, dy:0, zoom:1.15, level:0, phase:0.6,
+            stream:null, analyser:null, freq:null, time:null, status:"未開始" },
+          { name:"ゲスト", color:"#fbbf24", deviceId:"", photo:null, imgW:0, imgH:0,
+            dx:0, dy:0, zoom:1.15, level:0, phase:2.4,
+            stream:null, analyser:null, freq:null, time:null, status:"未開始" }
+        ];
+        var personCount = 2;
+        var audioCtx = null;
+        var sensitivity = 1.4;
+        var running = false;
+
+        function $(id){ return document.getElementById(id); }
+        function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
+
+        function withTimeout(promise, ms, label){
+          return Promise.race([
+            promise,
+            new Promise(function(_, reject){
+              setTimeout(function(){ reject(new Error("timeout:" + label)); }, ms);
+            })
+          ]);
+        }
+
+        function isEmbedded(){
+          try { return window.self !== window.top; } catch(e){ return true; }
+        }
+        function displayModeText(){
+          return isEmbedded() ? "Museの画面に埋め込み表示" : "単独表示（Chromeの独立したタブ）";
+        }
+
+        function errMessage(e){
+          if(!e) return "不明なエラーです。";
+          if(e.message && e.message.indexOf("timeout:") === 0){
+            return "応答が20秒以内に返りませんでした。マイクを使う他のアプリ（Zoomなど）がデバイスを掴んでいる場合は少し待ってから、もう一度押してください。";
+          }
+          var n = e.name || "";
+          if(n === "NotAllowedError" || n === "SecurityError"){
+            return "マイクの使用が許可されませんでした。ブラウザのアドレスバー左端のアイコン（またはサイト設定）で、このページのマイクを「許可」にしてから、もう一度押してください。Museの画面に埋め込まれて表示されている場合は、このページをChromeの独立したタブで開くと許可が届きます。";
+          }
+          if(n === "NotFoundError" || n === "OverconstrainedError"){
+            return "入力デバイスが見つかりませんでした（未接続か、選択したデバイスが外れている可能性があります）。";
+          }
+          if(n === "NotReadableError" || n === "AbortError"){
+            return "マイクを他のアプリが使用中か、デバイスが応答しませんでした。Zoomなどのマイク使用を一度止めてから、もう一度押してください。";
+          }
+          if(n === "NotSupportedError"){
+            return "このブラウザ／表示方法ではマイクが使えません。Chromeの独立したタブでこのページを開いてください。";
+          }
+          return "エラーが発生しました（" + (n || e.message || "unknown") + "）。";
+        }
+
+        /* ============================== stage DOM ============================== */
+        var avatarsEl = $("avatars");
+        var units = [];
+
+        function buildAvatar(i){
+          var sp = speakers[i];
+          var unit = document.createElement("div");
+          unit.className = "avatar-unit";
+          var barsHtml = "";
+          for(var k=0;k<BARS;k++){ barsHtml += '<line class="bar" x1="0" y1="0" x2="0" y2="0" stroke-width="4" stroke-linecap="round"/>'; }
+          unit.innerHTML =
+            '<svg viewBox="-170 -170 340 340" aria-label="' + "話者" + (i+1) + 'の写真">' +
+              '<defs><clipPath id="clip' + i + '"><path id="clipPath' + i + '" d=""/></clipPath></defs>' +
+              '<circle id="glow' + i + '" cx="0" cy="0" r="112" fill="' + sp.color + '" opacity="0"/>' +
+              '<g id="bars' + i + '">' + barsHtml + '</g>' +
+              '<g clip-path="url(#clip' + i + ')">' +
+                '<circle id="fallback' + i + '" cx="0" cy="0" r="130" fill="#2b3648"/>' +
+                '<text id="initial' + i + '" x="0" y="10" text-anchor="middle" font-size="64" font-weight="900" fill="#ffffff"></text>' +
+                '<image id="photo' + i + '" x="0" y="0" width="0" height="0" preserveAspectRatio="xMidYMid slice" style="display:none"/>' +
+              '</g>' +
+              '<path id="ring' + i + '" d="" fill="none" stroke="' + sp.color + '" stroke-width="5"/>' +
+            '</svg>' +
+            '<div class="avatar-name" id="avName' + i + '"></div>' +
+            '<div class="avatar-state" id="avState' + i + '"></div>';
+          avatarsEl.appendChild(unit);
+          var u = {
+            unit: unit,
+            svg: unit.querySelector("svg"),
+            ring: unit.querySelector("#ring" + i),
+            clip: unit.querySelector("#clipPath" + i),
+            glow: unit.querySelector("#glow" + i),
+            photo: unit.querySelector("#photo" + i),
+            fallback: unit.querySelector("#fallback" + i),
+            initial: unit.querySelector("#initial" + i),
+            bars: unit.querySelectorAll(".bar"),
+            nameEl: unit.querySelector("#avName" + i),
+            stateEl: unit.querySelector("#avState" + i)
+          };
+          units.push(u);
+          attachDrag(i, u);
+          refreshAvatarMeta(i);
+          return u;
+        }
+
+        function refreshAvatarMeta(i){
+          var sp = speakers[i], u = units[i];
+          if(!u) return;
+          u.nameEl.textContent = sp.name || ("話者" + (i+1));
+          u.initial.textContent = (sp.name || "?").slice(0,1);
+          u.ring.setAttribute("stroke", sp.color);
+          u.glow.setAttribute("fill", sp.color);
+          for(var k=0;k<u.bars.length;k++){ u.bars[k].setAttribute("stroke", sp.color); }
+          layoutPhoto(i);
+          updateStateLabel(i);
+        }
+
+        function layoutPhoto(i){
+          var sp = speakers[i], u = units[i];
+          if(!u || !sp.photo || !sp.imgW || !sp.imgH) return;
+          var target = R * 2 * 1.35; // comfortably larger than the blob so the wavy edge never shows a gap
+          var sf = Math.max(target / sp.imgW, target / sp.imgH) * sp.zoom;
+          var w = sp.imgW * sf, h = sp.imgH * sf;
+          u.photo.setAttribute("x", String(-w/2 + sp.dx));
+          u.photo.setAttribute("y", String(-h/2 + sp.dy));
+          u.photo.setAttribute("width", String(w));
+          u.photo.setAttribute("height", String(h));
+        }
+
+        function updateStateLabel(i){
+          var sp = speakers[i], u = units[i];
+          if(!u) return;
+          u.stateEl.textContent = running && sp.stream ? "声に反応中" : "";
+        }
+
+        function attachDrag(i, u){
+          var dragging = false, lastX = 0, lastY = 0;
+          u.svg.addEventListener("pointerdown", function(ev){
+            dragging = true; lastX = ev.clientX; lastY = ev.clientY;
+            u.svg.setPointerCapture(ev.pointerId);
+          });
+          u.svg.addEventListener("pointermove", function(ev){
+            if(!dragging) return;
+            var rect = u.svg.getBoundingClientRect();
+            var scale = 340 / rect.width;
+            speakers[i].dx = clamp(speakers[i].dx + (ev.clientX - lastX) * scale, -36, 36);
+            speakers[i].dy = clamp(speakers[i].dy + (ev.clientY - lastY) * scale, -36, 36);
+            lastX = ev.clientX; lastY = ev.clientY;
+            layoutPhoto(i);
+          });
+          function end(){ dragging = false; }
+          u.svg.addEventListener("pointerup", end);
+          u.svg.addEventListener("pointercancel", end);
+        }
+
+        buildAvatar(0);
+        buildAvatar(1);
+
+        /* ============================== speaker cards ============================== */
+        function buildSpeakerCard(i){
+          var sp = speakers[i];
+          var card = $("spkCard" + i);
+          card.innerHTML =
+            '<div class="spk-head"><span class="dot" id="dot' + i + '" style="background:' + sp.color + '"></span>' +
+            '<h2 style="margin:0;">話者' + (i+1) + (i===0 ? "（自分）" : "（相手・Zoomの声）") + '</h2></div>' +
+            '<label class="f" for="name' + i + '">名前（丸の下に表示）</label>' +
+            '<input type="text" id="name' + i + '" value="' + sp.name + '" />' +
+            '<label class="f" for="photoFile' + i + '">写真（丸く切り抜かれます）</label>' +
+            '<input type="file" id="photoFile' + i + '" accept="image/*" />' +
+            '<div class="row">' +
+              '<div><label class="f" for="color' + i + '">リングの色</label>' +
+              '<input type="color" id="color' + i + '" value="' + sp.color + '" /></div>' +
+              '<div class="grow"><label class="f" for="zoom' + i + '">写真の大きさ</label>' +
+              '<input type="range" id="zoom' + i + '" min="1" max="2.4" step="0.05" value="' + sp.zoom + '" /></div>' +
+            '</div>' +
+            '<label class="f" for="dev' + i + '">音声入力（マイク）</label>' +
+            '<select id="dev' + i + '"><option value="">既定のマイク</option></select>' +
+            '<p class="muted" style="margin:2px 0 0;">' + (i===0
+              ? "自分の声を入れるマイクです。今はMacの内蔵マイク、将来は外部マイクもここで選べます。"
+              : "相手の声（Zoomの出力）を入れる入力です。BlackHole を選んでください。") + '</p>' +
+            '<div class="meter"><i id="meter' + i + '"></i></div>' +
+            '<p class="status-line" id="spkStatus' + i + '">状態：未開始</p>';
+
+          $("name" + i).addEventListener("input", function(e){
+            speakers[i].name = e.target.value;
+            refreshAvatarMeta(i);
+          });
+          $("color" + i).addEventListener("input", function(e){
+            speakers[i].color = e.target.value;
+            $("dot" + i).style.background = e.target.value;
+            refreshAvatarMeta(i);
+          });
+          $("zoom" + i).addEventListener("input", function(e){
+            speakers[i].zoom = parseFloat(e.target.value);
+            layoutPhoto(i);
+          });
+          $("dev" + i).addEventListener("change", function(e){
+            speakers[i].deviceId = e.target.value;
+          });
+          $("photoFile" + i).addEventListener("change", function(e){
+            var file = e.target.files && e.target.files[0];
+            if(!file) return;
+            var reader = new FileReader();
+            reader.onload = function(){
+              var url = String(reader.result);
+              var img = new Image();
+              img.onload = function(){
+                speakers[i].photo = url;
+                speakers[i].imgW = img.naturalWidth;
+                speakers[i].imgH = img.naturalHeight;
+                speakers[i].dx = 0; speakers[i].dy = 0;
+                var u = units[i];
+                u.photo.setAttribute("href", url);
+                u.photo.style.display = "";
+                // fallback (initial disc) stays behind the photo as a safety net
+                layoutPhoto(i);
+              };
+              img.src = url;
+            };
+            reader.readAsDataURL(file);
+          });
+        }
+        buildSpeakerCard(0);
+        buildSpeakerCard(1);
+
+        function setSpkStatus(i, text, kind){
+          var el = $("spkStatus" + i);
+          el.textContent = "状態：" + text;
+          el.className = "status-line" + (kind ? " " + kind : "");
+          speakers[i].status = text;
+          updateStateLabel(i);
+        }
+
+        /* ============================== devices ============================== */
+        var lastDevices = [];
+
+        function populateDeviceSelects(){
+          for(var i=0;i<2;i++){
+            var sel = $("dev" + i);
+            var current = speakers[i].deviceId || sel.value || "";
+            sel.innerHTML = '<option value="">既定のマイク</option>';
+            lastDevices.forEach(function(d, idx){
+              var opt = document.createElement("option");
+              opt.value = d.deviceId;
+              opt.textContent = d.label || ("マイク " + (idx+1) + "（名前は非表示）");
+              sel.appendChild(opt);
+            });
+            // keep selection if the device still exists; otherwise fall back to default
+            var exists = lastDevices.some(function(d){ return d.deviceId === current; });
+            sel.value = exists ? current : "";
+            speakers[i].deviceId = sel.value;
+          }
+        }
+
+        async function enumerate(){
+          var devices = await withTimeout(navigator.mediaDevices.enumerateDevices(), 20000, "enumerate");
+          lastDevices = devices.filter(function(d){ return d.kind === "audioinput"; });
+          populateDeviceSelects();
+          return lastDevices;
+        }
+
+        async function micPermissionState(){
+          try {
+            if(navigator.permissions && navigator.permissions.query){
+              var st = await navigator.permissions.query({ name:"microphone" });
+              if(st.state === "granted") return "許可されています";
+              if(st.state === "denied") return "ブロックされています";
+              return "未確認（開始時に聞かれます）";
+            }
+          } catch(e){ /* fall through */ }
+          return "未確認（開始時に聞かれます）";
+        }
+
+        var reloadBtn = $("reloadBtn");
+        var reloadResult = $("reloadResult");
+        var reloading = false;
+
+        reloadBtn.addEventListener("click", async function(){
+          if(reloading) return;
+          reloading = true;
+          reloadBtn.disabled = true;
+          var prevText = reloadBtn.textContent;
+          reloadBtn.textContent = "読み込み中…";
+          reloadResult.textContent = "読み込み中…";
+          var lines = [];
+          var warnings = [];
+          try {
+            if(!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices){
+              throw new Error("このブラウザ／表示方法では入力デバイスを取得できません。Chromeの独立したタブでこのページを開いてください。");
+            }
+            // One permission probe so device names can be shown.
+            var permBefore = await micPermissionState();
+            var probeError = null;
+            try {
+              var probe = await withTimeout(navigator.mediaDevices.getUserMedia({ audio:true }), 20000, "probe");
+              probe.getTracks().forEach(function(t){ t.stop(); });
+            } catch(e){ probeError = e; }
+
+            var list = await enumerate();
+            var perm = await micPermissionState();
+            var now = new Date();
+            var hh = String(now.getHours()).padStart(2,"0"), mm = String(now.getMinutes()).padStart(2,"0"), ss = String(now.getSeconds()).padStart(2,"0");
+            lines.push("再読み込み結果（" + hh + ":" + mm + ":" + ss + "）");
+            lines.push("");
+            lines.push("入力デバイス：" + list.length + "件");
+            if(list.length === 0){
+              warnings.push("音声入力デバイスが1件も見つかりませんでした。マイクが接続されているか確認してください。");
+            }
+            list.forEach(function(d, idx){
+              if(d.label){
+                lines.push("・" + d.label);
+                lines.push("　この名前が、下の「音声入力（マイク）」の選択肢に入っています。");
+              } else {
+                lines.push("・マイク " + (idx+1) + "（名前は非表示）");
+                lines.push("　この名前が、下の「音声入力（マイク）」の選択肢に入っています。");
+              }
+            });
+            lines.push("");
+            lines.push("マイク許可：" + (probeError && (probeError.name === "NotAllowedError" || probeError.name === "SecurityError") ? "ブロックされています" : perm));
+            lines.push("");
+            lines.push("表示方法：" + displayModeText());
+            if(probeError){
+              if(probeError.name === "NotFoundError" || probeError.name === "OverconstrainedError"){
+                warnings.push("音声入力デバイスが見つからなかったため、デバイス名を表示できませんでした。");
+              } else {
+                warnings.push(errMessage(probeError));
+              }
+            } else if(list.some(function(d){ return !d.label; })){
+              warnings.push("デバイス名を表示するためのマイク許可が得られませんでした。" + (permBefore ? "" : ""));
+            }
+            if(isEmbedded()){
+              warnings.push("埋め込み表示では、ブラウザ設定で許可していてもマイクがこのページまで届かないことがあります。その場合は、このページをChromeの独立したタブで開くと許可が届きます。");
+            }
+          } catch(e){
+            lines.push("再読み込みに失敗しました。");
+            warnings.push(errMessage(e));
+          }
+          reloadResult.textContent = lines.join("\n");
+          warnings.forEach(function(w){
+            var div = document.createElement("div");
+            div.className = "warn-line";
+            div.style.marginTop = "8px";
+            div.textContent = w;
+            reloadResult.appendChild(div);
+          });
+          reloadBtn.disabled = false;
+          reloadBtn.textContent = prevText;
+          reloading = false;
+        });
+
+        /* ============================== audio ============================== */
+        var startBtn = $("startBtn");
+        var audioAlert = $("audioAlert");
+
+        function showAudioAlert(text, kind){
+          audioAlert.className = "alert " + kind;
+          audioAlert.textContent = text;
+        }
+        function clearAudioAlert(){
+          audioAlert.className = "alert";
+          audioAlert.textContent = "";
+        }
+
+        function ensureCtx(){
+          if(!audioCtx){
+            var AC = window.AudioContext || window.webkitAudioContext;
+            audioCtx = new AC();
+          }
+          if(audioCtx.state === "suspended"){ audioCtx.resume(); }
+          return audioCtx;
+        }
+
+        async function startSpeaker(i){
+          var sp = speakers[i];
+          if(sp.stream) return true;
+          setSpkStatus(i, "開始中…");
+          var constraintsList = [];
+          if(sp.deviceId){
+            constraintsList.push({ audio:{ deviceId:{ exact: sp.deviceId }, echoCancellation:false, noiseSuppression:false, autoGainControl:false } });
+          }
+          constraintsList.push({ audio:{ echoCancellation:false, noiseSuppression:false, autoGainControl:false } });
+          var lastErr = null;
+          for(var c=0;c<constraintsList.length;c++){
+            try {
+              var stream = await withTimeout(navigator.mediaDevices.getUserMedia(constraintsList[c]), 20000, "mic" + i);
+              var ctx = ensureCtx();
+              var src = ctx.createMediaStreamSource(stream);
+              var analyser = ctx.createAnalyser();
+              analyser.fftSize = 512;
+              analyser.smoothingTimeConstant = 0.55;
+              src.connect(analyser);
+              sp.stream = stream; sp.analyser = analyser;
+              sp.freq = new Uint8Array(analyser.frequencyBinCount);
+              sp.time = new Uint8Array(analyser.fftSize);
+              if(c > 0){
+                setSpkStatus(i, "開始中（選んだデバイスが見つからなかったため、既定のマイクに切り替えました）", "ok");
+                showAudioAlert("話者" + (i+1) + "：選んだ入力デバイスが見つからなかったため、既定のマイクで開始しました。デバイスを外した／まだ入れていない場合は、「入力デバイスを再読み込み」で選び直してください。", "warn");
+              } else {
+                setSpkStatus(i, "開始中（声に反応します）", "ok");
+              }
+              return true;
+            } catch(e){
+              lastErr = e;
+              // permission errors: do not retry with another constraint set
+              if(e && (e.name === "NotAllowedError" || e.name === "SecurityError")) break;
+            }
+          }
+          setSpkStatus(i, "開始できませんでした", "err");
+          throw lastErr || new Error("unknown");
+        }
+
+        function stopSpeaker(i){
+          var sp = speakers[i];
+          if(sp.stream){ sp.stream.getTracks().forEach(function(t){ t.stop(); }); }
+          sp.stream = null; sp.analyser = null; sp.level = 0;
+          setSpkStatus(i, "停止中");
+          updateStateLabel(i);
+        }
+
+        var starting = false;
+        startBtn.addEventListener("click", async function(){
+          if(starting) return;
+          if(running){
+            stopSpeaker(0); stopSpeaker(1);
+            running = false;
+            startBtn.textContent = "音声を開始する";
+            clearAudioAlert();
+            return;
+          }
+          starting = true;
+          startBtn.disabled = true;
+          startBtn.textContent = "開始しています…";
+          clearAudioAlert();
+          var targets = personCount === 1 ? [0] : [0,1];
+          var errors = [];
+          for(var t=0;t<targets.length;t++){
+            var i = targets[t];
+            try { await startSpeaker(i); }
+            catch(e){ errors.push("話者" + (i+1) + "（" + speakers[i].name + "）のマイクを取得できませんでした。" + errMessage(e)); }
+          }
+          var anyRunning = targets.some(function(i){ return !!speakers[i].stream; });
+          running = anyRunning;
+          startBtn.disabled = false;
+          starting = false;
+          if(anyRunning){
+            startBtn.textContent = "音声を停止する";
+            // refresh labels now that permission is granted
+            try { await enumerate(); } catch(e){ /* non-fatal */ }
+            if(errors.length){
+              showAudioAlert(errors.join("\n"), "warn");
+            }
+          } else {
+            startBtn.textContent = "音声を開始する";
+            showAudioAlert(errors.join("\n") || "音声を開始できませんでした。", "warn");
+          }
+        });
+
+        /* ============================== animation ============================== */
+        function blobPath(level, t, phase){
+          var N = 64, pts = [], k, th, wob;
+          var RR = R * (1 + level * 0.07); // whole blob swells with the voice; ring and photo clip share this path
+          var amp = 0.012 + level * 0.055;
+          for(k=0;k<N;k++){
+            th = (k/N) * Math.PI * 2;
+            wob = 1 + amp * Math.sin(3*th + t*1.7 + phase)
+                    + amp * 0.7 * Math.sin(5*th - t*2.3 + phase*1.7)
+                    + level * 0.05 * Math.sin(2*th + t*3.1 + phase);
+            pts.push([Math.cos(th) * RR * wob, Math.sin(th) * RR * wob]);
+          }
+          // smooth closed path through midpoints
+          var d = "";
+          for(k=0;k<N;k++){
+            var p = pts[k], q = pts[(k+1)%N];
+            var mx = (p[0]+q[0])/2, my = (p[1]+q[1])/2;
+            if(k===0){ d = "M" + mx.toFixed(1) + "," + my.toFixed(1); }
+            else { d += " Q" + p[0].toFixed(1) + "," + p[1].toFixed(1) + " " + mx.toFixed(1) + "," + my.toFixed(1); }
+          }
+          var p0 = pts[0], q0 = pts[1];
+          d += " Q" + p0[0].toFixed(1) + "," + p0[1].toFixed(1) + " " + ((p0[0]+q0[0])/2).toFixed(1) + "," + ((p0[1]+q0[1])/2).toFixed(1) + " Z";
+          return { d:d, pts:pts };
+        }
+
+        function measureLevel(sp){
+          if(!sp.analyser) return 0;
+          sp.analyser.getByteTimeDomainData(sp.time);
+          var sum = 0;
+          for(var k=0;k<sp.time.length;k++){ var v = (sp.time[k]-128)/128; sum += v*v; }
+          var rms = Math.sqrt(sum / sp.time.length);
+          return clamp(rms * 3.2 * sensitivity, 0, 1);
+        }
+
+        function drawFrame(ts){
+          var t = ts / 1000;
+          for(var i=0;i<2;i++){
+            var sp = speakers[i], u = units[i];
+            var target = (running && sp.stream) ? measureLevel(sp) : 0;
+            // fast attack, slow release; idle breathing when silent
+            if(target > sp.level){ sp.level += (target - sp.level) * 0.55; }
+            else { sp.level += (target - sp.level) * 0.08; }
+            var idle = 0.05 + 0.03 * Math.sin(t * 1.3 + sp.phase);
+            var lvl = clamp(sp.level + idle * (1 - sp.level), 0, 1);
+
+            var bp = blobPath(lvl, t, sp.phase);
+            u.ring.setAttribute("d", bp.d);
+            u.clip.setAttribute("d", bp.d);
+            u.glow.setAttribute("opacity", String((sp.level * 0.4).toFixed(3)));
+            u.glow.setAttribute("r", String(112 + sp.level * 22));
+
+            // waveform bars
+            var freq = null;
+            if(sp.analyser){ sp.analyser.getByteFrequencyData(sp.freq); freq = sp.freq; }
+            for(var k=0;k<BARS;k++){
+              var th = (k/BARS) * Math.PI * 2;
+              var pt = bp.pts[Math.round(k/BARS * 64) % 64];
+              var baseR = Math.sqrt(pt[0]*pt[0] + pt[1]*pt[1]);
+              var v = 0;
+              if(freq){ v = freq[Math.floor(k/BARS * freq.length * 0.72)] / 255; }
+              var len = 3 + v * (10 + sp.level * 42) + sp.level * 4;
+              var x1 = Math.cos(th) * (baseR + 7), y1 = Math.sin(th) * (baseR + 7);
+              var x2 = Math.cos(th) * (baseR + 7 + len), y2 = Math.sin(th) * (baseR + 7 + len);
+              var bar = u.bars[k];
+              bar.setAttribute("x1", x1.toFixed(1)); bar.setAttribute("y1", y1.toFixed(1));
+              bar.setAttribute("x2", x2.toFixed(1)); bar.setAttribute("y2", y2.toFixed(1));
+              bar.setAttribute("opacity", String(0.35 + v * 0.65));
+            }
+            var meter = $("meter" + i);
+            if(meter){ meter.style.width = Math.round(sp.level * 100) + "%"; }
+          }
+          requestAnimationFrame(drawFrame);
+        }
+        requestAnimationFrame(drawFrame);
+
+        /* ============================== display / program ============================== */
+        var stage = $("stage");
+        function setPersonCount(n){
+          personCount = n;
+          $("mode1").setAttribute("aria-pressed", n===1 ? "true" : "false");
+          $("mode2").setAttribute("aria-pressed", n===2 ? "true" : "false");
+          stage.classList.toggle("one", n===1);
+          units[1].unit.style.display = n===1 ? "none" : "";
+          $("spkCard1").style.display = n===1 ? "none" : "";
+        }
+        $("mode1").addEventListener("click", function(){ setPersonCount(1); });
+        $("mode2").addEventListener("click", function(){ setPersonCount(2); });
+        setPersonCount(2);
+
+        $("sens").addEventListener("input", function(e){ sensitivity = parseFloat(e.target.value); });
+
+        $("progTitle").addEventListener("input", function(e){
+          $("stageTitle").textContent = e.target.value || "番組タイトル";
+        });
+        $("progTheme").addEventListener("input", function(e){
+          $("stageTheme").textContent = e.target.value;
+        });
+        $("logoFile").addEventListener("change", function(e){
+          var f = e.target.files && e.target.files[0]; if(!f) return;
+          var r = new FileReader();
+          r.onload = function(){ var im = $("stageLogo"); im.src = String(r.result); im.style.display = "block"; };
+          r.readAsDataURL(f);
+        });
+        $("clearLogoBtn").addEventListener("click", function(){
+          var im = $("stageLogo"); im.removeAttribute("src"); im.style.display = "none"; $("logoFile").value = "";
+        });
+        $("bgColor").addEventListener("input", function(e){
+          stage.style.backgroundColor = e.target.value;
+          stage.style.setProperty("--stage-bg", e.target.value);
+        });
+        $("bgFile").addEventListener("change", function(e){
+          var f = e.target.files && e.target.files[0]; if(!f) return;
+          var r = new FileReader();
+          r.onload = function(){
+            stage.style.backgroundImage = "url(" + String(r.result) + ")";
+            stage.classList.add("has-bgimg");
+          };
+          r.readAsDataURL(f);
+        });
+        $("clearBgBtn").addEventListener("click", function(){
+          stage.style.backgroundImage = ""; stage.classList.remove("has-bgimg"); $("bgFile").value = "";
+        });
+
+        /* stage-only / fullscreen */
+        function enterStageMode(){
+          document.body.classList.add("stage-only");
+          if(stage.requestFullscreen){ stage.requestFullscreen().catch(function(){ /* layout-only fallback */ }); }
+        }
+        function exitStageMode(){
+          document.body.classList.remove("stage-only");
+          if(document.fullscreenElement){ document.exitFullscreen().catch(function(){}); }
+        }
+        $("stageModeBtn").addEventListener("click", enterStageMode);
+        $("exitStageBtn").addEventListener("click", exitStageMode);
+        document.addEventListener("fullscreenchange", function(){
+          if(!document.fullscreenElement && document.body.classList.contains("stage-only")){
+            // keep layout mode until user exits explicitly via button/Esc handled below
+          }
+        });
+        document.addEventListener("keydown", function(e){
+          if(e.key === "Escape"){ document.body.classList.remove("stage-only"); }
+        });
+
+        /* embedded notice */
+        if(isEmbedded()){ $("embedBanner").classList.add("show"); }
+
+        /* initial device list (names appear after permission) */
+        if(navigator.mediaDevices && navigator.mediaDevices.enumerateDevices){
+          enumerate().catch(function(){ /* result box explains on demand */ });
+          if(navigator.mediaDevices.addEventListener){
+            navigator.mediaDevices.addEventListener("devicechange", function(){
+              enumerate().catch(function(){});
+            });
+          }
+        }
+        speakers.forEach(function(_, i){ refreshAvatarMeta(i); });
+      })();
+    </script>
+    <div style="position:fixed;left:8px;bottom:6px;z-index:50;font-size:11px;color:rgba(255,255,255,.55);pointer-events:none;font-family:sans-serif;">© 2026 横塚しんのすけ All rights reserved. ／ このページはマイクの音をブラウザの中だけで処理し、音声を外部に送信・保存しません。</div>
+  </body>
+</html>
