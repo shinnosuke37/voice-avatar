@@ -8,7 +8,7 @@
     <title>リアルタイム音声アバター単独版</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Zen+Old+Mincho:wght@700;900&family=M+PLUS+Rounded+1c:wght@700;800&family=Klee+One:wght@600&family=Yomogi&family=Mochiy+Pop+One&display=swap" rel="stylesheet" />
     <style>
       button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
       * { box-sizing: border-box; }
@@ -52,14 +52,14 @@
       .stage .scrim{ position:absolute; inset:0; background:rgba(5,10,20,.28); pointer-events:none; }
       .stage-head{ position:relative; z-index:3; text-align:center; padding:22px 56px 0; width:100%; }
       .stage-logo{ max-height:52px; max-width:240px; object-fit:contain; display:none; margin:0 auto 4px; }
-      .stage-title{ color:#fff; font-weight:900; font-size:clamp(18px,2.6vw,34px); letter-spacing:.04em; text-shadow:0 2px 14px rgba(0,0,0,.55); margin:0; word-break:break-word; }
+      .stage-title{ color:#fff; font-weight:900; font-size:clamp(15px,2vw,26px); letter-spacing:.04em; text-shadow:0 2px 14px rgba(0,0,0,.55); margin:0; word-break:break-word; }
       .stage-theme{ color:rgba(255,255,255,.92); font-weight:700; font-size:clamp(12px,1.4vw,18px); margin:2px 0 0; text-shadow:0 1px 10px rgba(0,0,0,.6); word-break:break-word; }
       .avatars{ position:relative; z-index:2; flex:1; width:100%; display:flex; align-items:center; justify-content:center; gap:3%; padding:6px 4% 26px; }
       .avatar-unit{ display:flex; flex-direction:column; align-items:center; gap:2px; width:min(34%, 340px); }
       .stage.one .avatar-unit{ width:min(38%, 360px); }
       .avatar-unit svg{ width:100%; height:auto; display:block; cursor:grab; touch-action:none; }
       .avatar-unit svg:active{ cursor:grabbing; }
-      .avatar-name{ color:#fff; font-weight:900; font-size:clamp(14px,1.8vw,24px); text-shadow:0 2px 10px rgba(0,0,0,.65); text-align:center; word-break:break-word; }
+      .avatar-name{ color:#fff; font-weight:900; font-size:clamp(12px,1.45vw,19px); text-shadow:0 2px 10px rgba(0,0,0,.65); text-align:center; word-break:break-word; }
       .avatar-role{ color:#fff; font-weight:700; font-size:clamp(11px,1.25vw,16px); text-align:center; word-break:break-word; line-height:1.35; }
       .avatar-state{ color:rgba(255,255,255,.75); font-size:12px; font-weight:700; min-height:1.2em; text-shadow:0 1px 6px rgba(0,0,0,.6); }
       .exit-stage{ position:absolute; top:10px; right:10px; z-index:5; display:none; background:rgba(10,15,26,.78); color:#fff; border:1px solid rgba(255,255,255,.35); border-radius:8px; padding:6px 14px; font-weight:700; cursor:pointer; }
@@ -228,10 +228,10 @@
         var R = 96;               // avatar base radius in SVG units
         var BARS = 48;
         var speakers = [
-          { name:"しんちゃん", role:"", nameColor:"#ffffff", nameShadow:true, color:"#38bdf8", deviceId:"", photo:null, imgW:0, imgH:0,
+          { name:"しんちゃん", role:"", nameColor:"#ffffff", nameShadow:true, nameFont:"gothic", color:"#38bdf8", deviceId:"", photo:null, imgW:0, imgH:0,
             dx:0, dy:0, zoom:1.15, level:0, phase:0.6,
             stream:null, analyser:null, freq:null, time:null, status:"未開始" },
-          { name:"ゲスト", role:"", nameColor:"#ffffff", nameShadow:true, color:"#fbbf24", deviceId:"", photo:null, imgW:0, imgH:0,
+          { name:"ゲスト", role:"", nameColor:"#ffffff", nameShadow:true, nameFont:"gothic", color:"#fbbf24", deviceId:"", photo:null, imgW:0, imgH:0,
             dx:0, dy:0, zoom:1.15, level:0, phase:2.4,
             stream:null, analyser:null, freq:null, time:null, status:"未開始" }
         ];
@@ -239,6 +239,14 @@
           sp.barCur = []; sp.barTgt = []; sp.barWait = [];
           for(var k=0;k<BARS;k++){ sp.barCur.push(0); sp.barTgt.push(Math.random()); sp.barWait.push(Math.floor(Math.random()*12)); }
         });
+        var FONT_FAMILIES = {
+          gothic: '"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif',
+          mincho: '"Zen Old Mincho","Hiragino Mincho ProN","Yu Mincho",serif',
+          rounded: '"M PLUS Rounded 1c","Hiragino Maru Gothic ProN",sans-serif',
+          handA: '"Klee One","Hiragino Kaku Gothic ProN",sans-serif',
+          handB: '"Yomogi","Hiragino Kaku Gothic ProN",sans-serif',
+          pop: '"Mochiy Pop One","Hiragino Kaku Gothic ProN",sans-serif'
+        };
         var personCount = 2;
         var audioCtx = null;
         var sensitivity = 1.4;
@@ -341,6 +349,9 @@
           u.nameEl.style.textShadow = sp.nameShadow ? softShadow : "none";
           u.roleEl.style.color = sp.nameColor;
           u.roleEl.style.textShadow = sp.nameShadow ? softShadow : "none";
+          var ff = FONT_FAMILIES[sp.nameFont] || FONT_FAMILIES.gothic;
+          u.nameEl.style.fontFamily = ff;
+          u.roleEl.style.fontFamily = ff;
           u.initial.textContent = (sp.name || "?").slice(0,1);
           u.ring.setAttribute("stroke", sp.color);
           u.glow.setAttribute("fill", sp.color);
@@ -407,6 +418,15 @@
               '<div><label class="f">文字のシャドウ</label>' +
               '<label style="font-size:13.5px; display:flex; gap:6px; align-items:center;"><input type="checkbox" id="nameShadow' + i + '"' + (sp.nameShadow ? " checked" : "") + ' /> 入れる（やんわり浮き出る影）</label></div>' +
             '</div>' +
+            '<label class="f" for="nameFont' + i + '">名前・肩書きのフォント</label>' +
+            '<select id="nameFont' + i + '">' +
+              '<option value="gothic"' + (sp.nameFont==="gothic" ? " selected" : "") + '>ゴシック</option>' +
+              '<option value="mincho"' + (sp.nameFont==="mincho" ? " selected" : "") + '>明朝</option>' +
+              '<option value="rounded"' + (sp.nameFont==="rounded" ? " selected" : "") + '>丸ゴシック</option>' +
+              '<option value="handA"' + (sp.nameFont==="handA" ? " selected" : "") + '>手書き風A（きれいめ）</option>' +
+              '<option value="handB"' + (sp.nameFont==="handB" ? " selected" : "") + '>手書き風B（くだけた感じ）</option>' +
+              '<option value="pop"' + (sp.nameFont==="pop" ? " selected" : "") + '>ポップ</option>' +
+            '</select>' +
             '<label class="f" for="photoFile' + i + '">写真（丸く切り抜かれます）</label>' +
             '<input type="file" id="photoFile' + i + '" accept="image/*" />' +
             '<div class="row">' +
@@ -437,6 +457,10 @@
           });
           $("nameShadow" + i).addEventListener("change", function(e){
             speakers[i].nameShadow = e.target.checked;
+            refreshAvatarMeta(i);
+          });
+          $("nameFont" + i).addEventListener("change", function(e){
+            speakers[i].nameFont = e.target.value;
             refreshAvatarMeta(i);
           });
           $("color" + i).addEventListener("input", function(e){
