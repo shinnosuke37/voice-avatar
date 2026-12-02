@@ -316,8 +316,7 @@
               '<path id="ring' + i + '" d="" fill="none" stroke="' + sp.color + '" stroke-width="5"/>' +
             '</svg>' +
             '<div class="avatar-name" id="avName' + i + '"></div>' +
-            '<div class="avatar-role" id="avRole' + i + '"></div>' +
-            '<div class="avatar-state" id="avState' + i + '"></div>';
+            '<div class="avatar-role" id="avRole' + i + '"></div>';
           avatarsEl.appendChild(unit);
           var u = {
             unit: unit,
@@ -330,8 +329,7 @@
             initial: unit.querySelector("#initial" + i),
             bars: unit.querySelectorAll(".bar"),
             nameEl: unit.querySelector("#avName" + i),
-            roleEl: unit.querySelector("#avRole" + i),
-            stateEl: unit.querySelector("#avState" + i)
+            roleEl: unit.querySelector("#avRole" + i)
           };
           units.push(u);
           attachDrag(i, u);
@@ -374,9 +372,8 @@
         }
 
         function updateStateLabel(i){
-          var sp = speakers[i], u = units[i];
-          if(!u) return;
-          u.stateEl.textContent = running && sp.stream ? "声に反応中" : "";
+          // ステージ上の名前の下には状態表示を出さない（状態は設定カード側でのみ表示する）
+          return;
         }
 
         function attachDrag(i, u){
