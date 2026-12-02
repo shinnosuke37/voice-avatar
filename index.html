@@ -31,9 +31,9 @@
         font-family:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;
         background:var(--bg); color:var(--ink); line-height:1.6;
       }
-      .layout{ display:flex; gap:20px; align-items:flex-start; max-width:1560px; margin:0 auto; padding:16px; }
-      .stage-col{ flex:1 1 auto; min-width:0; }
-      .panel{ flex:0 0 400px; width:400px; max-width:100%; display:flex; flex-direction:column; gap:14px; }
+      .layout{ display:flex; flex-direction:column; gap:20px; align-items:stretch; max-width:1100px; margin:0 auto; padding:16px; }
+      .stage-col{ width:100%; min-width:0; }
+      .panel{ width:100%; display:flex; flex-direction:column; gap:14px; }
       @media (max-width: 1020px){
         .layout{ flex-direction:column; align-items:stretch; }
         .stage-col{ width:100%; }
@@ -234,6 +234,10 @@
             dx:0, dy:0, zoom:1.15, level:0, phase:2.4,
             stream:null, analyser:null, freq:null, time:null, status:"未開始" }
         ];
+        speakers.forEach(function(sp){
+          sp.barCur = []; sp.barTgt = []; sp.barWait = [];
+          for(var k=0;k<BARS;k++){ sp.barCur.push(0); sp.barTgt.push(Math.random()); sp.barWait.push(Math.floor(Math.random()*12)); }
+        });
         var personCount = 2;
         var audioCtx = null;
         var sensitivity = 1.4;
@@ -723,25 +727,24 @@
             var bp = blobPath(lvl, t, sp.phase);
             u.ring.setAttribute("d", bp.d);
             u.clip.setAttribute("d", bp.d);
-            u.glow.setAttribute("opacity", String((sp.level * 0.4).toFixed(3)));
-            u.glow.setAttribute("r", String(112 + sp.level * 22));
+            u.glow.setAttribute("opacity", "0");
 
-            // waveform bars
-            var freq = null;
-            if(sp.analyser){ sp.analyser.getByteFrequencyData(sp.freq); freq = sp.freq; }
+            // waveform bars: each bar moves on its own random walk, scaled by voice level
             for(var k=0;k<BARS;k++){
               var th = (k/BARS) * Math.PI * 2;
               var pt = bp.pts[Math.round(k/BARS * 64) % 64];
               var baseR = Math.sqrt(pt[0]*pt[0] + pt[1]*pt[1]);
-              var v = 0;
-              if(freq){ v = freq[Math.floor(k/BARS * freq.length * 0.72)] / 255; }
-              var len = 3 + v * (10 + sp.level * 42) + sp.level * 4;
+              sp.barWait[k] -= 1;
+              if(sp.barWait[k] <= 0){ sp.barTgt[k] = Math.random(); sp.barWait[k] = 3 + Math.floor(Math.random() * 11); }
+              sp.barCur[k] += (sp.barTgt[k] - sp.barCur[k]) * 0.35;
+              var v = sp.barCur[k] * clamp(0.2 + sp.level * 1.2, 0, 1);
+              var len = 3 + v * (12 + sp.level * 40) + sp.level * 3;
               var x1 = Math.cos(th) * (baseR + 7), y1 = Math.sin(th) * (baseR + 7);
               var x2 = Math.cos(th) * (baseR + 7 + len), y2 = Math.sin(th) * (baseR + 7 + len);
               var bar = u.bars[k];
               bar.setAttribute("x1", x1.toFixed(1)); bar.setAttribute("y1", y1.toFixed(1));
               bar.setAttribute("x2", x2.toFixed(1)); bar.setAttribute("y2", y2.toFixed(1));
-              bar.setAttribute("opacity", String(0.35 + v * 0.65));
+              bar.setAttribute("opacity", "1");
             }
             var meter = $("meter" + i);
             if(meter){ meter.style.width = Math.round(sp.level * 100) + "%"; }
