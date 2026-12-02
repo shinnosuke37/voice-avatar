@@ -203,11 +203,12 @@
           <p><strong>設定はすべてホスト（しんちゃん）側だけです。ゲストにお願いすることはありません。</strong>ゲストはいつも通りZoomに入って、カメラオフで話すだけです。</p>
           <h3>相手の声の取り出し（Mac）</h3>
           <ol class="guide">
-            <li>無料の仮想オーディオ <strong>BlackHole 2ch</strong> をMacに入れます。</li>
-            <li>「Audio MIDI設定」で<strong>複合出力装置</strong>を作り、イヤホンと BlackHole の両方にチェックを入れます（自分も聞こえて、ページにも声が入る設定です）。</li>
-            <li>Zoomのスピーカーを、その複合出力装置にします。</li>
-            <li>このページで、話者2の「音声入力（マイク）」に BlackHole を選びます。話者1は自分のマイク（MacBook Airの内蔵マイクなど）のままです。</li>
-            <li>「音声を開始する」を押すと、自分の声では左、相手の声では右だけが動きます。</li>
+            <li>無料の仮想オーディオ <strong>BlackHole 2ch</strong> をMacに入れます。ターミナルで <code>brew install blackhole-2ch</code> と実行するのが確実です（途中でMacのパスワードが必要です）。<strong>入れた後はMacを再起動</strong>してください。再起動するまで BlackHole は現れません。</li>
+            <li>「Audio MIDI設定」（アプリケーション → ユーティリティ）を開き、左下の <strong>＋</strong> →「<strong>複合出力装置を作成</strong>」を選びます。</li>
+            <li>作った複合出力装置で、<strong>イヤホン（外部ヘッドフォン等）</strong> と <strong>BlackHole 2ch</strong> の両方の「使用」にチェックを入れます（相手の声が、自分の耳とページの両方に届く設定です）。</li>
+            <li>Zoomの設定 → オーディオ → スピーカーを、その<strong>複合出力装置</strong>にします（マイクは自分のマイクのまま）。</li>
+            <li>Chromeを再起動してこのページを開き直し、「入力デバイスを再読み込み」を押します。話者2の「音声入力（マイク）」に <strong>BlackHole 2ch</strong> を選びます。話者1は自分のマイク（MacBook Airの内蔵マイクなど）のままです。</li>
+            <li>「音声を開始する」を押すと、自分の声では右、相手の声では左だけが動きます。</li>
           </ol>
           <h3>マイクが反応しないとき</h3>
           <ol class="guide">
