@@ -107,6 +107,10 @@
       ol.guide{ margin:6px 0 6px 1.2em; padding:0; font-size:13.5px; }
       ol.guide li{ margin:4px 0; }
       code{ background:var(--bg); border:1px solid var(--line); border-radius:5px; padding:0 5px; font-size:.92em; }
+      details.acc summary{ font-size:16px; font-weight:900; cursor:pointer; list-style:none; display:flex; align-items:center; gap:8px; }
+      details.acc summary::-webkit-details-marker{ display:none; }
+      details.acc summary::after{ content:"▸"; margin-left:auto; color:var(--muted); font-size:14px; }
+      details.acc[open] summary::after{ content:"▾"; }
       .banner{ border:1px solid var(--warn-line); background:var(--warn-bg); color:var(--warn-ink); border-radius:12px; padding:12px 16px; font-size:14px; margin-bottom:14px; display:none; }
       .banner.show{ display:block; }
       .banner strong{ font-weight:900; }
@@ -133,7 +137,7 @@
             <div class="avatars" id="avatars"></div>
           </div>
         </div>
-        <p class="muted" style="margin-top:10px;">使い方：Zoomで会話しながら、Chromeでこのページを単独表示で開き、「配信用モード」で全画面にしてZoomで画面共有します。写真は丸の中でドラッグして位置を直せます。</p>
+        <p class="muted" style="margin-top:10px;">使い方：Chromeでこのページを単独表示で開き、「音声を開始する」を押します。配信する時は「配信用モード」で全画面にして画面共有します。写真は丸の中でドラッグして位置を直せます。詳しい手順は下の「設定ガイド（マニュアル）」にあります。</p>
       </div>
 
       <div class="panel">
@@ -149,31 +153,42 @@
           <p class="muted">配信用モードでは設定パネルが隠れます。終わるときはステージ右上のボタンか Esc キーで戻れます。</p>
         </section>
 
-        <!-- 音声 -->
+        <!-- 音声（常時表示） -->
         <section class="card">
           <h2>音声</h2>
           <button class="btn primary" id="startBtn" type="button">音声を開始する</button>
-          <p class="muted">開始すると、下で選んだ入力ごとに声を測って、その人の丸だけが動きます。相手の声はイヤホンで聞いてください（スピーカーで出すと自分のマイクにも入ってしまいます）。</p>
+          <p class="muted">開始すると、話し手ごとに選んだ入力で声を測って、その人の丸だけが動きます。相手の声はイヤホンで聞いてください（スピーカーで出すと自分のマイクにも入ってしまいます）。</p>
           <p class="muted">まずは「1人（中央）」モードで、自分の声だけでテストできます（BlackHoleの準備は不要です）。押すとブラウザがマイク許可を聞いてくるので「許可」を選んでください。</p>
           <div class="alert" id="audioAlert" role="alert"></div>
 
           <div class="row" style="margin-top:8px;">
             <button class="btn" id="reloadBtn" type="button">入力デバイスを再読み込み</button>
           </div>
-          <div class="result-box" id="reloadResult">再読み込み結果はまだありません。「入力デバイスを再読み込み」を押すと、取れたデバイスとマイク許可の状態がここに残ります。</div>
-          <p class="muted">デバイス名はブラウザのマイク許可がある時だけ表示されます。再読み込みでは、名前を表示するために一度だけマイク許可を確認します。</p>
 
           <label class="f" for="sens">感度（声への反応の強さ）</label>
           <input type="range" id="sens" min="0.5" max="3" step="0.1" value="1.4" />
         </section>
 
-        <!-- 話者 -->
-        <section class="card" id="spkCard0"></section>
-        <section class="card" id="spkCard1"></section>
+        <!-- 音声の詳細（アコーディオン） -->
+        <details class="card acc">
+          <summary>音声の詳細（再読み込み結果）</summary>
+          <div class="result-box" id="reloadResult" style="margin-top:10px;">再読み込み結果はまだありません。「入力デバイスを再読み込み」を押すと、取れたデバイスとマイク許可の状態がここに残ります。</div>
+          <p class="muted">デバイス名はブラウザのマイク許可がある時だけ表示されます。再読み込みでは、名前を表示するために一度だけマイク許可を確認します。</p>
+        </details>
 
-        <!-- 番組・背景 -->
-        <section class="card">
-          <h2>番組と背景</h2>
+        <!-- 話し手（アコーディオン） -->
+        <details class="card acc" id="spkCard0">
+          <summary><span class="dot" id="dot0" style="background:#38bdf8"></span>話し手1（自分）</summary>
+          <div id="spkBody0"></div>
+        </details>
+        <details class="card acc" id="spkCard1">
+          <summary><span class="dot" id="dot1" style="background:#fbbf24"></span>話し手2（相手）</summary>
+          <div id="spkBody1"></div>
+        </details>
+
+        <!-- 番組タイトルと背景画像（アコーディオン） -->
+        <details class="card acc">
+          <summary>番組タイトルと背景画像</summary>
           <label class="f" for="progTitle">番組タイトル</label>
           <input type="text" id="progTitle" value="" placeholder="例：しんちゃんのラジオ" />
           <label class="f" for="progTheme">今回のテーマ</label>
@@ -195,29 +210,39 @@
             <button class="btn small" id="clearLogoBtn" type="button">ロゴを外す</button>
           </div>
           <p class="muted">写真・ロゴ・背景はこのタブを開いている間だけ保持されます。ページを開き直したら入れ直してください。</p>
-        </section>
+        </details>
 
-        <!-- ガイド -->
-        <section class="card">
-          <h2>接続ガイド（Zoomの相手の声を入れる）</h2>
-          <p><strong>設定はすべてホスト（しんちゃん）側だけです。ゲストにお願いすることはありません。</strong>ゲストはいつも通りZoomに入って、カメラオフで話すだけです。</p>
-          <h3>相手の声の取り出し（Mac）</h3>
+        <!-- 設定ガイド（アコーディオン） -->
+        <details class="card acc">
+          <summary>設定ガイド（マニュアル）</summary>
+          <p>このガイドは <strong>Mac専用</strong> です。設定はすべて、このページを開いている人のMac側だけです。</p>
+          <h3>一人で使う場合</h3>
+          <ol class="guide">
+            <li>このページをChromeの独立したタブで開きます。</li>
+            <li>「表示」で「1人（中央）」を選びます。</li>
+            <li>「話し手1（自分）」を開いて、写真と名前を入れ、「音声入力（マイク）」で自分のマイクを選びます。</li>
+            <li>「音声を開始する」を押します。ブラウザがマイク許可を聞いてきたら「許可」を選んでください。自分の声で丸が動けばOKです。</li>
+            <li>配信する時は「配信用モード」でステージだけを表示して、その画面を配信・共有します。</li>
+          </ol>
+          <h3>二人で使う場合（Zoomの相手と）</h3>
+          <p><strong>ゲスト側の設定は一切ありません。</strong>ゲストはいつも通りZoomに入って、カメラオフで話すだけです。</p>
           <ol class="guide">
             <li>無料の仮想オーディオ <strong>BlackHole 2ch</strong> をMacに入れます。ターミナルで <code>brew install blackhole-2ch</code> と実行するのが確実です（途中でMacのパスワードが必要です）。<strong>入れた後はMacを再起動</strong>してください。再起動するまで BlackHole は現れません。</li>
-            <li>「Audio MIDI設定」（アプリケーション → ユーティリティ）を開き、左下の <strong>＋</strong> →「<strong>複合出力装置を作成</strong>」を選びます。</li>
-            <li>作った複合出力装置で、<strong>イヤホン（外部ヘッドフォン等）</strong> と <strong>BlackHole 2ch</strong> の両方の「使用」にチェックを入れます（相手の声が、自分の耳とページの両方に届く設定です）。</li>
-            <li>Zoomの設定 → オーディオ → スピーカーを、その<strong>複合出力装置</strong>にします（マイクは自分のマイクのまま）。</li>
-            <li>Chromeを再起動してこのページを開き直し、「入力デバイスを再読み込み」を押します。話者2の「音声入力（マイク）」に <strong>BlackHole 2ch</strong> を選びます。話者1は自分のマイク（MacBook Airの内蔵マイクなど）のままです。</li>
-            <li>「音声を開始する」を押すと、自分の声では右、相手の声では左だけが動きます。</li>
+            <li>「Audio MIDI設定」（アプリケーション → ユーティリティ）を開き、左下の <strong>＋</strong> →「<strong>複合出力装置を作成</strong>」（新しいMacでは「複数出力装置を作成」と表示されます）を選びます。</li>
+            <li>作った装置で、<strong>イヤホン（外部ヘッドフォン等）</strong> と <strong>BlackHole 2ch</strong> の両方の「使用」にチェックを入れます。プライマリ装置はイヤホン側にして、BlackHole 2ch の「音ずれ補正」にチェックを入れます（相手の声が、自分の耳とページの両方に届く設定です）。</li>
+            <li>Zoomの設定 → オーディオ → スピーカーを、その装置にします（マイクは自分のマイクのまま）。</li>
+            <li>このページで「入力デバイスを再読み込み」を押し、「話し手1（自分）」の音声入力は自分のマイク、「話し手2（相手）」の音声入力に <strong>BlackHole 2ch</strong> を選びます。</li>
+            <li>「表示」で「2人（左右）」を選び、写真と名前を入れて、「音声を開始する」を押します。自分の声では右、相手の声では左だけが動きます。</li>
+            <li>配信する時は「配信用モード」にして、Zoomの画面共有でこのページを見せます。</li>
           </ol>
           <h3>マイクが反応しないとき</h3>
           <ol class="guide">
             <li>このページが<strong>Chromeの独立したタブ（単独表示）</strong>で開かれているか確認してください。Museの画面に埋め込まれた表示では、許可が届かないことがあります。</li>
             <li>Chromeのアドレスバー左端のアイコン → サイトの設定 → マイクを「許可」にしてください。</li>
             <li>Mac側：システム設定 → プライバシーとセキュリティ → マイク → Google Chrome をオンにしてください。</li>
-            <li>上の「入力デバイスを再読み込み」を押して、結果ボックスで許可状態と表示方法を確認してください。</li>
+            <li>「入力デバイスを再読み込み」を押して、「音声の詳細（再読み込み結果）」を開くと、許可状態と表示方法が確認できます。</li>
           </ol>
-        </section>
+        </details>
       </div>
     </div>
 
@@ -304,7 +329,7 @@
           var barsHtml = "";
           for(var k=0;k<BARS;k++){ barsHtml += '<line class="bar" x1="0" y1="0" x2="0" y2="0" stroke-width="4" stroke-linecap="round"/>'; }
           unit.innerHTML =
-            '<svg viewBox="-170 -170 340 340" aria-label="' + "話者" + (i+1) + 'の写真">' +
+            '<svg viewBox="-170 -170 340 340" aria-label="' + "話し手" + (i+1) + 'の写真">' +
               '<defs><clipPath id="clip' + i + '"><path id="clipPath' + i + '" d=""/></clipPath></defs>' +
               '<circle id="glow' + i + '" cx="0" cy="0" r="112" fill="' + sp.color + '" opacity="0"/>' +
               '<g id="bars' + i + '">' + barsHtml + '</g>' +
@@ -340,7 +365,7 @@
         function refreshAvatarMeta(i){
           var sp = speakers[i], u = units[i];
           if(!u) return;
-          u.nameEl.textContent = sp.name || ("話者" + (i+1));
+          u.nameEl.textContent = sp.name || ("話し手" + (i+1));
           u.roleEl.textContent = sp.role || "";
           u.roleEl.style.display = sp.role ? "" : "none";
           var softShadow = "0 1px 3px rgba(0,0,0,.5), 0 0 14px rgba(0,0,0,.38)";
@@ -402,10 +427,10 @@
         /* ============================== speaker cards ============================== */
         function buildSpeakerCard(i){
           var sp = speakers[i];
-          var card = $("spkCard" + i);
+          var card = $("spkBody" + i);
+          var dotEl = $("dot" + i);
+          if(dotEl) dotEl.style.background = sp.color;
           card.innerHTML =
-            '<div class="spk-head"><span class="dot" id="dot' + i + '" style="background:' + sp.color + '"></span>' +
-            '<h2 style="margin:0;">話者' + (i+1) + (i===0 ? "（自分）" : "（相手・Zoomの声）") + '</h2></div>' +
             '<label class="f" for="name' + i + '">名前（丸の下に表示）</label>' +
             '<input type="text" id="name' + i + '" value="' + sp.name + '" />' +
             '<label class="f" for="role' + i + '">肩書き（名前の下に小さく表示）</label>' +
@@ -475,7 +500,7 @@
             if(running && speakers[i].stream){
               stopSpeaker(i);
               try { await startSpeaker(i); }
-              catch(err){ showAudioAlert("話者" + (i+1) + "（" + speakers[i].name + "）の入力を切り替えられませんでした。" + errMessage(err), "warn"); }
+              catch(err){ showAudioAlert("話し手" + (i+1) + "（" + speakers[i].name + "）の入力を切り替えられませんでした。" + errMessage(err), "warn"); }
             }
           });
           $("photoFile" + i).addEventListener("change", function(e){
@@ -675,7 +700,7 @@
               sp.time = new Uint8Array(analyser.fftSize);
               if(c > 0){
                 setSpkStatus(i, "開始中（選んだデバイスが見つからなかったため、既定のマイクに切り替えました）", "ok");
-                showAudioAlert("話者" + (i+1) + "：選んだ入力デバイスが見つからなかったため、既定のマイクで開始しました。デバイスを外した／まだ入れていない場合は、「入力デバイスを再読み込み」で選び直してください。", "warn");
+                showAudioAlert("話し手" + (i+1) + "：選んだ入力デバイスが見つからなかったため、既定のマイクで開始しました。デバイスを外した／まだ入れていない場合は、「入力デバイスを再読み込み」で選び直してください。", "warn");
               } else {
                 setSpkStatus(i, "開始中（声に反応します）", "ok");
               }
@@ -717,7 +742,7 @@
           for(var t=0;t<targets.length;t++){
             var i = targets[t];
             try { await startSpeaker(i); }
-            catch(e){ errors.push("話者" + (i+1) + "（" + speakers[i].name + "）のマイクを取得できませんでした。" + errMessage(e)); }
+            catch(e){ errors.push("話し手" + (i+1) + "（" + speakers[i].name + "）のマイクを取得できませんでした。" + errMessage(e)); }
           }
           var anyRunning = targets.some(function(i){ return !!speakers[i].stream; });
           running = anyRunning;
