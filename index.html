@@ -209,7 +209,7 @@
             <button class="btn small" id="clearBgBtn" type="button">背景画像を外す</button>
             <button class="btn small" id="clearLogoBtn" type="button">ロゴを外す</button>
           </div>
-          <p class="muted">写真・ロゴ・背景はこのタブを開いている間だけ保持されます。ページを開き直したら入れ直してください。</p>
+          <p class="muted">写真・ロゴ・背景や名前などの設定は、このブラウザに自動で保存され、ページを開き直してもそのまま残ります（別のブラウザや別のパソコンには引き継がれません）。</p>
         </details>
 
         <!-- 設定ガイド（アコーディオン） -->
@@ -220,6 +220,7 @@
           <h3>動作環境と必要なもの</h3>
           <ol class="guide">
             <li><strong>Google Chrome</strong>（このページを開くブラウザ）</li>
+            <li>名前・写真・背景などの設定は、このブラウザに自動保存され、開き直しても残ります</li>
             <li>一人で使う場合：Mac・Windows対応。ChromeとマイクだけでOKです。特別なソフトは要りません</li>
             <li>二人で使う場合：Macのみ対応。<strong>BlackHole 2ch</strong>（無料の仮想オーディオ）が別途必要です。入れ方は下の「二人で使う場合」にあります。あわせて会話用のアプリ（Zoomなど）と、イヤホンを使ってください</li>
           </ol>
@@ -284,6 +285,92 @@
         var audioCtx = null;
         var sensitivity = 1.4;
         var running = false;
+
+        /* ============================== persistence ============================== */
+        var SETTINGS_KEY = "voiceAvatar.settings.v1";
+        var restoredSettings = null;
+        try {
+          var rawSettings = window.localStorage.getItem(SETTINGS_KEY);
+          if(rawSettings){
+            restoredSettings = JSON.parse(rawSettings);
+            if(restoredSettings && restoredSettings.spk){
+              restoredSettings.spk.forEach(function(sv, i){
+                if(!sv || !speakers[i]) return;
+                ["name","role","nameColor","nameFont","color","deviceId"].forEach(function(k){
+                  if(typeof sv[k] === "string") speakers[i][k] = sv[k];
+                });
+                if(typeof sv.nameShadow === "boolean") speakers[i].nameShadow = sv.nameShadow;
+                if(typeof sv.zoom === "number") speakers[i].zoom = sv.zoom;
+                if(typeof sv.dx === "number") speakers[i].dx = sv.dx;
+                if(typeof sv.dy === "number") speakers[i].dy = sv.dy;
+              });
+            }
+            if(typeof restoredSettings.sens === "number") sensitivity = restoredSettings.sens;
+            if(restoredSettings.personCount === 1 || restoredSettings.personCount === 2) personCount = restoredSettings.personCount;
+          }
+        } catch(e){ restoredSettings = null; }
+
+        function snapshotSettings(){
+          return {
+            spk: speakers.map(function(sp){
+              return { name:sp.name, role:sp.role, nameColor:sp.nameColor, nameShadow:sp.nameShadow,
+                nameFont:sp.nameFont, color:sp.color, zoom:sp.zoom, deviceId:sp.deviceId, dx:sp.dx, dy:sp.dy };
+            }),
+            title: $("progTitle") ? $("progTitle").value : "",
+            theme: $("progTheme") ? $("progTheme").value : "",
+            bgColor: $("bgColor") ? $("bgColor").value : "",
+            personCount: personCount,
+            sens: sensitivity
+          };
+        }
+        var lastSettingsJson = "";
+        setInterval(function(){
+          try {
+            var json = JSON.stringify(snapshotSettings());
+            if(json !== lastSettingsJson){
+              lastSettingsJson = json;
+              window.localStorage.setItem(SETTINGS_KEY, json);
+            }
+          } catch(e){ /* storage unavailable: ignore */ }
+        }, 1500);
+
+        function idbOpen(){
+          return new Promise(function(resolve, reject){
+            var req = window.indexedDB.open("voice-avatar", 1);
+            req.onupgradeneeded = function(){ req.result.createObjectStore("images"); };
+            req.onsuccess = function(){ resolve(req.result); };
+            req.onerror = function(){ reject(req.error); };
+          });
+        }
+        function idbSet(key, value){
+          return idbOpen().then(function(db){
+            return new Promise(function(resolve, reject){
+              var tx = db.transaction("images", "readwrite");
+              tx.objectStore("images").put(value, key);
+              tx.oncomplete = function(){ db.close(); resolve(); };
+              tx.onerror = function(){ db.close(); reject(tx.error); };
+            });
+          }).catch(function(){ /* ignore */ });
+        }
+        function idbGet(key){
+          return idbOpen().then(function(db){
+            return new Promise(function(resolve, reject){
+              var req = db.transaction("images", "readonly").objectStore("images").get(key);
+              req.onsuccess = function(){ db.close(); resolve(req.result || null); };
+              req.onerror = function(){ db.close(); reject(req.error); };
+            });
+          }).catch(function(){ return null; });
+        }
+        function idbDel(key){
+          return idbOpen().then(function(db){
+            return new Promise(function(resolve, reject){
+              var tx = db.transaction("images", "readwrite");
+              tx.objectStore("images").delete(key);
+              tx.oncomplete = function(){ db.close(); resolve(); };
+              tx.onerror = function(){ db.close(); reject(tx.error); };
+            });
+          }).catch(function(){ /* ignore */ });
+        }
 
         function $(id){ return document.getElementById(id); }
         function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
@@ -516,6 +603,7 @@
             var reader = new FileReader();
             reader.onload = function(){
               var url = String(reader.result);
+              idbSet("photo" + i, url);
               var img = new Image();
               img.onload = function(){
                 speakers[i].photo = url;
@@ -869,11 +957,11 @@
         $("logoFile").addEventListener("change", function(e){
           var f = e.target.files && e.target.files[0]; if(!f) return;
           var r = new FileReader();
-          r.onload = function(){ var im = $("stageLogo"); im.src = String(r.result); im.style.display = "block"; };
+          r.onload = function(){ var im = $("stageLogo"); im.src = String(r.result); im.style.display = "block"; idbSet("logo", String(r.result)); };
           r.readAsDataURL(f);
         });
         $("clearLogoBtn").addEventListener("click", function(){
-          var im = $("stageLogo"); im.removeAttribute("src"); im.style.display = "none"; $("logoFile").value = "";
+          var im = $("stageLogo"); im.removeAttribute("src"); im.style.display = "none"; $("logoFile").value = ""; idbDel("logo");
         });
         $("bgColor").addEventListener("input", function(e){
           stage.style.backgroundColor = e.target.value;
@@ -885,12 +973,67 @@
           r.onload = function(){
             stage.style.backgroundImage = "url(" + String(r.result) + ")";
             stage.classList.add("has-bgimg");
+            idbSet("bg", String(r.result));
           };
           r.readAsDataURL(f);
         });
         $("clearBgBtn").addEventListener("click", function(){
-          stage.style.backgroundImage = ""; stage.classList.remove("has-bgimg"); $("bgFile").value = "";
+          stage.style.backgroundImage = ""; stage.classList.remove("has-bgimg"); $("bgFile").value = ""; idbDel("bg");
         });
+
+        /* restore program fields + saved images */
+        (function restoreUiState(){
+          if(restoredSettings){
+            if(typeof restoredSettings.title === "string"){
+              $("progTitle").value = restoredSettings.title;
+              $("stageTitle").textContent = restoredSettings.title || "番組タイトル";
+            }
+            if(typeof restoredSettings.theme === "string"){
+              $("progTheme").value = restoredSettings.theme;
+              $("stageTheme").textContent = restoredSettings.theme;
+            }
+            if(typeof restoredSettings.bgColor === "string" && restoredSettings.bgColor){
+              $("bgColor").value = restoredSettings.bgColor;
+              stage.style.backgroundColor = restoredSettings.bgColor;
+              stage.style.setProperty("--stage-bg", restoredSettings.bgColor);
+            }
+            if(typeof restoredSettings.sens === "number"){
+              $("sens").value = String(restoredSettings.sens);
+            }
+            if(restoredSettings.personCount === 1 || restoredSettings.personCount === 2){
+              setPersonCount(restoredSettings.personCount);
+            }
+          }
+          refreshAvatarMeta(0);
+          refreshAvatarMeta(1);
+          [0,1].forEach(function(i){
+            idbGet("photo" + i).then(function(url){
+              if(!url) return;
+              var img = new Image();
+              img.onload = function(){
+                speakers[i].photo = url;
+                speakers[i].imgW = img.naturalWidth;
+                speakers[i].imgH = img.naturalHeight;
+                var u = units[i];
+                u.photo.setAttribute("href", url);
+                u.photo.style.display = "";
+                layoutPhoto(i);
+              };
+              img.src = url;
+            });
+          });
+          idbGet("bg").then(function(url){
+            if(!url) return;
+            stage.style.backgroundImage = "url(" + url + ")";
+            stage.classList.add("has-bgimg");
+          });
+          idbGet("logo").then(function(url){
+            if(!url) return;
+            var im = $("stageLogo");
+            im.src = url;
+            im.style.display = "block";
+          });
+        })();
 
         /* stage-only / fullscreen */
         function enterStageMode(){
