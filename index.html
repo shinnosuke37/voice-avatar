@@ -173,6 +173,7 @@
         <details class="card acc">
           <summary>音声の詳細（再読み込み結果）</summary>
           <div class="result-box" id="reloadResult" style="margin-top:10px;">再読み込み結果はまだありません。「入力デバイスを再読み込み」を押すと、取れたデバイスとマイク許可の状態がここに残ります。</div>
+          <p class="muted" id="saveState">保存状態を確認中です。</p>
           <p class="muted">デバイス名はブラウザのマイク許可がある時だけ表示されます。再読み込みでは、名前を表示するために一度だけマイク許可を確認します。</p>
         </details>
 
@@ -324,15 +325,23 @@
           };
         }
         var lastSettingsJson = "";
-        setInterval(function(){
+        function saveSettingsNow(){
           try {
             var json = JSON.stringify(snapshotSettings());
             if(json !== lastSettingsJson){
               lastSettingsJson = json;
               window.localStorage.setItem(SETTINGS_KEY, json);
+              var ss = $("saveState");
+              if(ss){
+                var d = new Date();
+                var hh = ("0" + d.getHours()).slice(-2), mm = ("0" + d.getMinutes()).slice(-2);
+                ss.textContent = "設定は自動保存されています（最終保存 " + hh + ":" + mm + "）。このページを開き直しても、そのまま残ります。";
+              }
             }
           } catch(e){ /* storage unavailable: ignore */ }
-        }, 1500);
+        }
+        setInterval(saveSettingsNow, 1500);
+        window.addEventListener("pagehide", saveSettingsNow);
 
         function idbOpen(){
           return new Promise(function(resolve, reject){
@@ -983,6 +992,12 @@
 
         /* restore program fields + saved images */
         (function restoreUiState(){
+          var ssEl = $("saveState");
+          if(ssEl){
+            ssEl.textContent = restoredSettings
+              ? "前回保存した設定を読み込みました。"
+              : "保存済みの設定はまだありません。何か設定すると、自動で保存されます。";
+          }
           if(restoredSettings){
             if(typeof restoredSettings.title === "string"){
               $("progTitle").value = restoredSettings.title;
