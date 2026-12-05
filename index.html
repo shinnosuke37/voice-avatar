@@ -465,11 +465,11 @@
           unit.className = "avatar-unit";
           var barsHtml = "";
           for(var k=0;k<BARS;k++){ barsHtml += '<line class="bar" x1="0" y1="0" x2="0" y2="0" stroke-width="4" stroke-linecap="round"/>'; }
-          // two-column gauge on the outer side: right side for speaker 1, left side for speaker 2
-          var gx = (i===0) ? 112 : -144;
+          // two thick gauge columns on the outer side: right side for speaker 1, left side for speaker 2
+          var gx = (i===0) ? 100 : -168;
           var gaugeHtml = "";
-          for(var g=0;g<20;g++){ gaugeHtml += '<rect class="gseg" x="' + gx + '" y="' + (-94 + g*9.4).toFixed(1) + '" width="14" height="7.5" rx="2" fill="' + sp.color + '" opacity="0.14"/>'; }
-          for(var g=0;g<20;g++){ gaugeHtml += '<rect class="gseg" x="' + (gx+18) + '" y="' + (-94 + g*9.4).toFixed(1) + '" width="14" height="7.5" rx="2" fill="' + sp.color + '" opacity="0.14"/>'; }
+          for(var g=0;g<20;g++){ gaugeHtml += '<rect class="gseg" x="' + gx + '" y="' + (-94 + g*9.4).toFixed(1) + '" width="32" height="7.5" rx="2" fill="' + sp.color + '" opacity="0.14"/>'; }
+          for(var g=0;g<20;g++){ gaugeHtml += '<rect class="gseg" x="' + (gx+36) + '" y="' + (-94 + g*9.4).toFixed(1) + '" width="32" height="7.5" rx="2" fill="' + sp.color + '" opacity="0.14"/>'; }
           var ARC_COLORS = ["#facc15","#f97316","#ef4444","#3b82f6","#06b6d4","#14b8a6","#22c55e","#a3e635"];
           var arcsHtml = "";
           for(var a=0;a<8;a++){ arcsHtml += '<path class="arcseg" d="" fill="' + ARC_COLORS[a] + '" stroke="none"/>'; }
@@ -1003,7 +1003,7 @@
 
             var mode = reaction || "bars";
             var showBars = (mode === "bars");
-            var showGauge = (mode === "gauge" && !quiet);
+            var showGauge = (mode === "gauge");
             var showArcs = (mode === "circle");
             var showRipples = (mode === "pulse");
             u.barsG.style.display = showBars ? "" : "none";
@@ -1085,7 +1085,7 @@
                 var hj = quiet ? 10 : 8 + sp.barCur[j] * (18 + sp.level * 22);
                 var inner = R + 4;
                 var outer = inner + hj;
-                var spanC = 36; // degrees, fixed
+                var spanC = 44; // degrees, fixed (nearly touching)
                 var ca = (-90 + j * 45) * Math.PI / 180;
                 var half = (spanC / 2) * Math.PI / 180;
                 var a1 = ca - half, a2 = ca + half;
@@ -1111,8 +1111,9 @@
                 if(sp.barWait[1] <= 0){ sp.barTgt[1] = Math.random(); sp.barWait[1] = 3 + Math.floor(Math.random() * 11); }
                 sp.barCur[1] += (sp.barTgt[1] - sp.barCur[1]) * 0.35;
               }
-              var litA = Math.round(lvl * 20);
-              var levelB = clamp(sp.level * (0.75 + sp.barCur[1] * 0.4), 0, 1);
+              // when silent, all segments stay visible in gray (dim), none lit
+              var litA = quiet ? 0 : Math.round(lvl * 20);
+              var levelB = quiet ? 0 : clamp(sp.level * (0.75 + sp.barCur[1] * 0.4), 0, 1);
               var litB = Math.round(levelB * 20);
               for(var g2=0; g2<20; g2++){
                 u.gsegs[g2].setAttribute("opacity", (g2 >= 20 - litA) ? "1" : "0.14");
