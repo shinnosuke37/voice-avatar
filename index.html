@@ -188,7 +188,7 @@
             <option value="wave">波打ちリング（輪だけがゆらゆら）</option>
             <option value="pulse">パルス（水の波紋のように広がる）</option>
             <option value="circle">丸い波形（カラフルな弧がランダムに動く）</option>
-            <option value="glow">光るリング（強さを放射状の線で表す）</option>
+            <option value="glow">光るリング（波々のラインが揺れる）</option>
             <option value="gauge">ゲージ（丸の横の目盛りが動く）</option>
           </select>
           <p class="muted">二人とも同じ動きになります。話し手ごとに変えることはできません。</p>
@@ -480,6 +480,7 @@
               '<g id="gauge' + i + '" style="display:none">' + gaugeHtml + '</g>' +
               '<g id="arcs' + i + '" style="display:none">' + arcsHtml + '</g>' +
               '<g id="ripples' + i + '" style="display:none">' + ripplesHtml + '</g>' +
+              '<path id="wavy' + i + '" d="" fill="none" stroke="' + sp.color + '" stroke-width="3" style="display:none"/>' +
               '<g clip-path="url(#clip' + i + ')">' +
                 '<circle id="fallback' + i + '" cx="0" cy="0" r="130" fill="#2b3648"/>' +
                 '<text id="initial' + i + '" x="0" y="10" text-anchor="middle" font-size="64" font-weight="900" fill="#ffffff"></text>' +
@@ -507,6 +508,7 @@
             arcsegs: unit.querySelectorAll(".arcseg"),
             ripplesG: unit.querySelector("#ripples" + i),
             ripples: unit.querySelectorAll(".ripple"),
+            wavy: unit.querySelector("#wavy" + i),
             nameEl: unit.querySelector("#avName" + i),
             roleEl: unit.querySelector("#avRole" + i)
           };
@@ -536,6 +538,7 @@
           for(var k=0;k<u.bars.length;k++){ u.bars[k].setAttribute("stroke", sp.color); }
           for(var g=0;g<u.gsegs.length;g++){ u.gsegs[g].setAttribute("fill", sp.color); }
           for(var rp=0;rp<u.ripples.length;rp++){ u.ripples[rp].setAttribute("stroke", sp.color); }
+          u.wavy.setAttribute("stroke", sp.color);
           layoutPhoto(i);
           updateStateLabel(i);
         }
@@ -943,6 +946,28 @@
           return { d:d, pts:pts };
         }
 
+        // wavy ring line around the circle: radius wobbles with a randomly wandering amplitude
+        function wavyRingPath(t, amp, phase){
+          var N = 48, pts = [], k, th;
+          var baseR = R + 16;
+          for(k=0;k<N;k++){
+            th = (k/N) * Math.PI * 2;
+            var rr = baseR + amp * Math.sin(3*th + t*1.7 + phase)
+                           + amp * 0.6 * Math.sin(5*th - t*2.3 + phase*1.7);
+            pts.push([Math.cos(th) * rr, Math.sin(th) * rr]);
+          }
+          var d = "";
+          for(k=0;k<N;k++){
+            var p = pts[k], q = pts[(k+1)%N];
+            var mx = (p[0]+q[0])/2, my = (p[1]+q[1])/2;
+            if(k===0){ d = "M" + mx.toFixed(1) + "," + my.toFixed(1); }
+            else { d += " Q" + p[0].toFixed(1) + "," + p[1].toFixed(1) + " " + mx.toFixed(1) + "," + my.toFixed(1); }
+          }
+          var p0 = pts[0], q0 = pts[1];
+          d += " Q" + p0[0].toFixed(1) + "," + p0[1].toFixed(1) + " " + ((p0[0]+q0[0])/2).toFixed(1) + "," + ((p0[1]+q0[1])/2).toFixed(1) + " Z";
+          return d;
+        }
+
         function measureLevel(sp){
           if(!sp.analyser) return 0;
           sp.analyser.getByteTimeDomainData(sp.time);
@@ -971,7 +996,7 @@
             var effLvl = quiet ? 0 : lvl;
 
             var mode = reaction || "bars";
-            var showBars = (mode === "bars" || mode === "glow");
+            var showBars = (mode === "bars");
             var showGauge = (mode === "gauge");
             var showArcs = (mode === "circle");
             var showRipples = (mode === "pulse");
@@ -979,6 +1004,7 @@
             u.gauge.style.display = showGauge ? "" : "none";
             u.arcsG.style.display = showArcs ? "" : "none";
             u.ripplesG.style.display = showRipples ? "" : "none";
+            u.wavy.style.display = (mode === "glow") ? "" : "none";
 
             if(mode === "bars" || mode === "wave"){
               var bp = blobPath(lvl, t, sp.phase);
@@ -1022,42 +1048,34 @@
               u.ring.setAttribute("d", gd);
               u.clip.setAttribute("d", gd);
               u.glow.setAttribute("opacity", "0");
-              // strength shown as radiating lines: more (and longer) lines as the voice gets louder
-              var litLines = Math.round(effLvl * 36);
-              for(var k=0;k<BARS;k++){
-                var ray = u.bars[k];
-                if(k >= 36){ ray.setAttribute("opacity", "0"); continue; }
-                var th4 = (k/36) * Math.PI * 2;
-                var lit4 = k < litLines;
-                var len4 = lit4 ? (6 + effLvl * 16) : 4;
-                var rx1 = Math.cos(th4) * (R + 8), ry1 = Math.sin(th4) * (R + 8);
-                var rx2 = Math.cos(th4) * (R + 8 + len4), ry2 = Math.sin(th4) * (R + 8 + len4);
-                ray.setAttribute("stroke-width", "3");
-                ray.setAttribute("x1", rx1.toFixed(1)); ray.setAttribute("y1", ry1.toFixed(1));
-                ray.setAttribute("x2", rx2.toFixed(1)); ray.setAttribute("y2", ry2.toFixed(1));
-                ray.setAttribute("opacity", lit4 ? "0.95" : "0.12");
-              }
+              // wavy line around the circle: the wave height wanders randomly
+              sp.barWait[0] -= 1;
+              if(sp.barWait[0] <= 0){ sp.barTgt[0] = Math.random(); sp.barWait[0] = 3 + Math.floor(Math.random() * 11); }
+              sp.barCur[0] += (sp.barTgt[0] - sp.barCur[0]) * 0.35;
+              var waveAmp = 2 + sp.barCur[0] * 7 + effLvl * 5;
+              u.wavy.setAttribute("d", wavyRingPath(t, waveAmp, sp.phase));
             } else if(mode === "circle"){
-              var cr = R * (1 + lvl * 0.03);
-              var cd = circlePath(cr);
+              // the photo circle stays fixed (no swelling, so room noise cannot make it tremble)
+              var cd = circlePath(R);
               u.ring.setAttribute("d", cd);
               u.clip.setAttribute("d", cd);
               u.glow.setAttribute("opacity", "0");
               // 8 colorful arc segments around the circle (up / upper-right / right / lower-right /
-              // down / lower-left / left / upper-left), each wandering randomly with the voice
-              var rArc = R + 16;
+              // down / lower-left / left / upper-left): fixed angular span, height above the
+              // circle wanders randomly for each segment
               for(var j=0;j<8;j++){
                 sp.barWait[j] -= 1;
                 if(sp.barWait[j] <= 0){ sp.barTgt[j] = Math.random(); sp.barWait[j] = 3 + Math.floor(Math.random() * 11); }
                 sp.barCur[j] += (sp.barTgt[j] - sp.barCur[j]) * 0.35;
-                var av = sp.barCur[j] * clamp(0.2 + sp.level * 1.2, 0, 1);
-                var span = 12 + av * 30; // degrees
+                var hj = sp.barCur[j] * (6 + sp.level * 10);
+                var rj = R + 14 + hj;
+                var spanC = 36; // degrees, fixed
                 var ca = (-90 + j * 45) * Math.PI / 180;
-                var half = (span / 2) * Math.PI / 180;
+                var half = (spanC / 2) * Math.PI / 180;
                 var a1 = ca - half, a2 = ca + half;
-                var ax1 = (Math.cos(a1) * rArc).toFixed(1), ay1 = (Math.sin(a1) * rArc).toFixed(1);
-                var ax2 = (Math.cos(a2) * rArc).toFixed(1), ay2 = (Math.sin(a2) * rArc).toFixed(1);
-                u.arcsegs[j].setAttribute("d", "M" + ax1 + "," + ay1 + " A" + rArc + "," + rArc + " 0 0 1 " + ax2 + "," + ay2);
+                var ax1 = (Math.cos(a1) * rj).toFixed(1), ay1 = (Math.sin(a1) * rj).toFixed(1);
+                var ax2 = (Math.cos(a2) * rj).toFixed(1), ay2 = (Math.sin(a2) * rj).toFixed(1);
+                u.arcsegs[j].setAttribute("d", "M" + ax1 + "," + ay1 + " A" + rj.toFixed(1) + "," + rj.toFixed(1) + " 0 0 1 " + ax2 + "," + ay2);
               }
             } else if(mode === "gauge"){
               var gd2 = circlePath(R);
