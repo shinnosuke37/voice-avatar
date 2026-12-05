@@ -951,9 +951,9 @@
         }
 
         // wavy ring line around the circle: radius wobbles with a randomly wandering amplitude
-        function wavyRingPath(t, amp, phase){
+        function wavyRingPath(t, amp, phase, base){
           var N = 120, pts = [], k, th;
-          var baseR = R + 16;
+          var baseR = (typeof base === "number") ? base : R + 16;
           for(k=0;k<N;k++){
             th = (k/N) * Math.PI * 2;
             var rr = baseR + amp * Math.sin(15*th + t*1.7 + phase)
@@ -1062,8 +1062,10 @@
                 sp.barCur[0] += (sp.barTgt[0] - sp.barCur[0]) * 0.35;
               }
               var waveAmp = quiet ? 2.4 : (2 + sp.barCur[0] * 7 + effLvl * 5) * 1.2;
+              // when silent, the band sits closer to the circle so it looks thinner
+              var waveBase = quiet ? R + 8 : R + 16;
               // fill the band between the photo circle and the wavy line with the ring color
-              u.wavy.setAttribute("d", wavyRingPath(t, waveAmp, sp.phase) + " " + circlePath(R));
+              u.wavy.setAttribute("d", wavyRingPath(t, waveAmp, sp.phase, waveBase) + " " + circlePath(R));
             } else if(mode === "circle"){
               // the photo circle stays fixed (no swelling, so room noise cannot make it tremble)
               var cd = circlePath(R);
