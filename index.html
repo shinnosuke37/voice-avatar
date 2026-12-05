@@ -189,7 +189,7 @@
             <option value="pulse">パルス（水の波紋のように広がる）</option>
             <option value="circle">丸い波形（円グラフ風・8ブロックの高さが変わる）</option>
             <option value="glow">光るリング（波々のラインが揺れる）</option>
-            <option value="gauge">ゲージ（丸の横の目盛りが動く）</option>
+            <option value="gauge">ゲージ（2列の目盛りが動く）</option>
           </select>
           <p class="muted">二人とも同じ動きになります。話し手ごとに変えることはできません。</p>
         </section>
@@ -465,8 +465,11 @@
           unit.className = "avatar-unit";
           var barsHtml = "";
           for(var k=0;k<BARS;k++){ barsHtml += '<line class="bar" x1="0" y1="0" x2="0" y2="0" stroke-width="4" stroke-linecap="round"/>'; }
+          // two-column gauge on the outer side: right side for speaker 1, left side for speaker 2
+          var gx = (i===0) ? 112 : -144;
           var gaugeHtml = "";
-          for(var g=0;g<20;g++){ gaugeHtml += '<rect class="gseg" x="112" y="' + (-94 + g*9.4).toFixed(1) + '" width="32" height="7.5" rx="2" fill="' + sp.color + '" opacity="0.14"/>'; }
+          for(var g=0;g<20;g++){ gaugeHtml += '<rect class="gseg" x="' + gx + '" y="' + (-94 + g*9.4).toFixed(1) + '" width="14" height="7.5" rx="2" fill="' + sp.color + '" opacity="0.14"/>'; }
+          for(var g=0;g<20;g++){ gaugeHtml += '<rect class="gseg" x="' + (gx+18) + '" y="' + (-94 + g*9.4).toFixed(1) + '" width="14" height="7.5" rx="2" fill="' + sp.color + '" opacity="0.14"/>'; }
           var ARC_COLORS = ["#facc15","#f97316","#ef4444","#3b82f6","#06b6d4","#14b8a6","#22c55e","#a3e635"];
           var arcsHtml = "";
           for(var a=0;a<8;a++){ arcsHtml += '<path class="arcseg" d="" fill="' + ARC_COLORS[a] + '" stroke="none"/>'; }
@@ -1000,7 +1003,7 @@
 
             var mode = reaction || "bars";
             var showBars = (mode === "bars");
-            var showGauge = (mode === "gauge");
+            var showGauge = (mode === "gauge" && !quiet);
             var showArcs = (mode === "circle");
             var showRipples = (mode === "pulse");
             u.barsG.style.display = showBars ? "" : "none";
@@ -1099,10 +1102,19 @@
               u.ring.setAttribute("d", gd2);
               u.clip.setAttribute("d", gd2);
               u.glow.setAttribute("opacity", "0");
-              // 20-segment vertical gauge beside the circle, filled from the bottom
-              var lit = Math.round(lvl * 20);
+              // two-column stereo-style gauge: main level + a second column that wanders
+              // randomly around it, both filled from the bottom
+              if(!quiet){
+                sp.barWait[1] -= 1;
+                if(sp.barWait[1] <= 0){ sp.barTgt[1] = Math.random(); sp.barWait[1] = 3 + Math.floor(Math.random() * 11); }
+                sp.barCur[1] += (sp.barTgt[1] - sp.barCur[1]) * 0.35;
+              }
+              var litA = Math.round(lvl * 20);
+              var levelB = clamp(sp.level * (0.75 + sp.barCur[1] * 0.4), 0, 1);
+              var litB = Math.round(levelB * 20);
               for(var g2=0; g2<20; g2++){
-                u.gsegs[g2].setAttribute("opacity", (g2 >= 20 - lit) ? "1" : "0.14");
+                u.gsegs[g2].setAttribute("opacity", (g2 >= 20 - litA) ? "1" : "0.14");
+                u.gsegs[20+g2].setAttribute("opacity", (g2 >= 20 - litB) ? "1" : "0.14");
               }
             }
             var meter = $("meter" + i);
