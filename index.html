@@ -188,7 +188,7 @@
             <option value="wave">波打ちリング（輪だけがゆらゆら）</option>
             <option value="pulse">パルス（ふわっと膨らむ）</option>
             <option value="circle">丸い波形（カラフルな弧がランダムに動く）</option>
-            <option value="glow">光るリング（光の強さだけ変わる）</option>
+            <option value="glow">光るリング（強さを放射状の線で表す）</option>
             <option value="gauge">ゲージ（丸の横の目盛りが動く）</option>
           </select>
           <p class="muted">二人とも同じ動きになります。話し手ごとに変えることはできません。</p>
@@ -965,7 +965,7 @@
             var effLvl = quiet ? 0 : lvl;
 
             var mode = reaction || "bars";
-            var showBars = (mode === "bars");
+            var showBars = (mode === "bars" || mode === "glow");
             var showGauge = (mode === "gauge");
             var showArcs = (mode === "circle");
             u.barsG.style.display = showBars ? "" : "none";
@@ -1007,7 +1007,22 @@
               var gd = circlePath(R);
               u.ring.setAttribute("d", gd);
               u.clip.setAttribute("d", gd);
-              u.glow.setAttribute("opacity", (effLvl * 0.6).toFixed(2));
+              u.glow.setAttribute("opacity", "0");
+              // strength shown as radiating lines: more (and longer) lines as the voice gets louder
+              var litLines = Math.round(effLvl * 36);
+              for(var k=0;k<BARS;k++){
+                var ray = u.bars[k];
+                if(k >= 36){ ray.setAttribute("opacity", "0"); continue; }
+                var th4 = (k/36) * Math.PI * 2;
+                var lit4 = k < litLines;
+                var len4 = lit4 ? (6 + effLvl * 16) : 4;
+                var rx1 = Math.cos(th4) * (R + 8), ry1 = Math.sin(th4) * (R + 8);
+                var rx2 = Math.cos(th4) * (R + 8 + len4), ry2 = Math.sin(th4) * (R + 8 + len4);
+                ray.setAttribute("stroke-width", "3");
+                ray.setAttribute("x1", rx1.toFixed(1)); ray.setAttribute("y1", ry1.toFixed(1));
+                ray.setAttribute("x2", rx2.toFixed(1)); ray.setAttribute("y2", ry2.toFixed(1));
+                ray.setAttribute("opacity", lit4 ? "0.95" : "0.12");
+              }
             } else if(mode === "circle"){
               var cr = R * (1 + lvl * 0.03);
               var cd = circlePath(cr);
