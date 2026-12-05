@@ -180,6 +180,20 @@
           <p class="muted">デバイス名はブラウザのマイク許可がある時だけ表示されます。再読み込みでは、名前を表示するために一度だけマイク許可を確認します。</p>
         </details>
 
+        <!-- リアクション（共通・独立ブロック） -->
+        <section class="card">
+          <h2>リアクション（声への反応の動き）</h2>
+          <select id="reactionGlobal">
+            <option value="bars">波形バー（今の動き）</option>
+            <option value="wave">波打ちリング（輪だけがゆらゆら）</option>
+            <option value="pulse">パルス（ふわっと膨らむ）</option>
+            <option value="circle">丸い波形（8方向の太いブロック）</option>
+            <option value="glow">光るリング（光の強さだけ変わる）</option>
+            <option value="gauge">ゲージ（丸の横の目盛りが動く）</option>
+          </select>
+          <p class="muted">二人とも同じ動きになります。話し手ごとに変えることはできません。</p>
+        </section>
+
         <!-- 話し手（アコーディオン） -->
         <details class="card acc" id="spkCard0">
           <summary><span class="dot" id="dot0" style="background:#38bdf8"></span>話し手1（自分）</summary>
@@ -301,6 +315,7 @@
         var personCount = 2;
         var audioCtx = null;
         var sensitivity = 1.4;
+        var reaction = "bars";
         var running = false;
 
         /* ============================== persistence ============================== */
@@ -313,7 +328,7 @@
             if(restoredSettings && restoredSettings.spk){
               restoredSettings.spk.forEach(function(sv, i){
                 if(!sv || !speakers[i]) return;
-                ["name","role","nameColor","nameFont","color","deviceId","reaction"].forEach(function(k){
+                ["name","role","nameColor","nameFont","color","deviceId"].forEach(function(k){
                   if(typeof sv[k] === "string") speakers[i][k] = sv[k];
                 });
                 if(typeof sv.nameShadow === "boolean") speakers[i].nameShadow = sv.nameShadow;
@@ -323,6 +338,8 @@
               });
             }
             if(typeof restoredSettings.sens === "number") sensitivity = restoredSettings.sens;
+            if(typeof restoredSettings.reaction === "string") reaction = restoredSettings.reaction;
+            else if(restoredSettings.spk && restoredSettings.spk[0] && typeof restoredSettings.spk[0].reaction === "string") reaction = restoredSettings.spk[0].reaction;
             if(restoredSettings.personCount === 1 || restoredSettings.personCount === 2) personCount = restoredSettings.personCount;
           }
         } catch(e){ restoredSettings = null; }
@@ -331,14 +348,14 @@
           return {
             spk: speakers.map(function(sp){
               return { name:sp.name, role:sp.role, nameColor:sp.nameColor, nameShadow:sp.nameShadow,
-                nameFont:sp.nameFont, color:sp.color, zoom:sp.zoom, deviceId:sp.deviceId, dx:sp.dx, dy:sp.dy,
-                reaction:sp.reaction };
+                nameFont:sp.nameFont, color:sp.color, zoom:sp.zoom, deviceId:sp.deviceId, dx:sp.dx, dy:sp.dy };
             }),
             title: $("progTitle") ? $("progTitle").value : "",
             theme: $("progTheme") ? $("progTheme").value : "",
             bgColor: $("bgColor") ? $("bgColor").value : "",
             personCount: personCount,
-            sens: sensitivity
+            sens: sensitivity,
+            reaction: reaction
           };
         }
         var lastSettingsJson = "";
@@ -585,15 +602,6 @@
               '<div class="grow"><label class="f" for="zoom' + i + '">写真の大きさ</label>' +
               '<input type="range" id="zoom' + i + '" min="1" max="2.4" step="0.05" value="' + sp.zoom + '" /></div>' +
             '</div>' +
-            '<label class="f" for="reaction' + i + '">リアクション（声への反応の動き）</label>' +
-            '<select id="reaction' + i + '">' +
-              '<option value="bars"' + (sp.reaction==="bars" ? " selected" : "") + '>波形バー（今の動き）</option>' +
-              '<option value="wave"' + (sp.reaction==="wave" ? " selected" : "") + '>波打ちリング（輪だけがゆらゆら）</option>' +
-              '<option value="pulse"' + (sp.reaction==="pulse" ? " selected" : "") + '>パルス（ふわっと膨らむ）</option>' +
-              '<option value="circle"' + (sp.reaction==="circle" ? " selected" : "") + '>丸い波形（円の周りの波形）</option>' +
-              '<option value="glow"' + (sp.reaction==="glow" ? " selected" : "") + '>光るリング（光の強さだけ変わる）</option>' +
-              '<option value="gauge"' + (sp.reaction==="gauge" ? " selected" : "") + '>ゲージ（丸の横の目盛りが動く）</option>' +
-            '</select>' +
             '<label class="f" for="dev' + i + '">音声入力（マイク）</label>' +
             '<select id="dev' + i + '"><option value="">既定のマイク</option></select>' +
             '<p class="muted" style="margin:2px 0 0;">' + (i===0
@@ -626,9 +634,6 @@
             speakers[i].color = e.target.value;
             $("dot" + i).style.background = e.target.value;
             refreshAvatarMeta(i);
-          });
-          $("reaction" + i).addEventListener("change", function(e){
-            speakers[i].reaction = e.target.value;
           });
           $("zoom" + i).addEventListener("input", function(e){
             speakers[i].zoom = parseFloat(e.target.value);
@@ -953,7 +958,7 @@
             var quiet = sp.level < 0.08;
             var effLvl = quiet ? 0 : lvl;
 
-            var mode = sp.reaction || "bars";
+            var mode = reaction || "bars";
             var showBars = (mode === "bars" || mode === "circle");
             var showGauge = (mode === "gauge");
             u.barsG.style.display = showBars ? "" : "none";
@@ -1056,6 +1061,8 @@
 
         $("sens").addEventListener("input", function(e){ sensitivity = parseFloat(e.target.value); });
 
+        $("reactionGlobal").addEventListener("change", function(e){ reaction = e.target.value; });
+
         $("progTitle").addEventListener("input", function(e){
           $("stageTitle").textContent = e.target.value || "番組タイトル";
         });
@@ -1114,6 +1121,7 @@
             if(typeof restoredSettings.sens === "number"){
               $("sens").value = String(restoredSettings.sens);
             }
+            $("reactionGlobal").value = reaction;
             if(restoredSettings.personCount === 1 || restoredSettings.personCount === 2){
               setPersonCount(restoredSettings.personCount);
             }
