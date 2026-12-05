@@ -107,6 +107,9 @@
       ol.guide{ margin:6px 0 6px 1.2em; padding:0; font-size:13.5px; }
       ol.guide li{ margin:4px 0; }
       code{ background:var(--bg); border:1px solid var(--line); border-radius:5px; padding:0 5px; font-size:.92em; }
+      table.settings-table{ border-collapse:collapse; width:100%; font-size:13px; margin:8px 0; }
+      table.settings-table th, table.settings-table td{ border:1px solid var(--line); padding:6px 8px; text-align:left; vertical-align:top; }
+      table.settings-table th{ background:rgba(127,127,127,.14); font-weight:900; }
       details.acc summary{ font-size:16px; font-weight:900; cursor:pointer; list-style:none; display:flex; align-items:center; gap:8px; }
       details.acc summary::-webkit-details-marker{ display:none; }
       details.acc summary::after{ content:"▸"; margin-left:auto; color:var(--muted); font-size:14px; }
@@ -225,6 +228,18 @@
             <li>一人で使う場合：Mac・Windows対応。ChromeとマイクだけでOKです。特別なソフトは要りません</li>
             <li>二人で使う場合：Macのみ対応。<strong>BlackHole 2ch</strong>（無料の仮想オーディオ）が別途必要です。入れ方は下の「二人で使う場合」にあります。あわせて会話用のアプリ（Zoomなど）と、イヤホンを使ってください</li>
           </ol>
+          <h3>場面ごとの設定（早見表）</h3>
+          <div style="overflow-x:auto;">
+          <table class="settings-table">
+            <tr><th>設定する場所</th><th>一人で使う場合</th><th>二人で使う場合</th><th>AI（ChatGPT）と使う場合</th></tr>
+            <tr><td>Macの出力</td><td>どれでもOK</td><td>外部ヘッドフォン（Zoomは独自設定なので関係なし）</td><td><strong>配信用</strong></td></tr>
+            <tr><td>Zoomのスピーカー</td><td>使わない</td><td><strong>配信用</strong></td><td>使わない</td></tr>
+            <tr><td>Zoomのマイク</td><td>使わない</td><td>MacBook Airのマイク</td><td>使わない</td></tr>
+            <tr><td>ページ：話し手1の入力</td><td>MacBook Airのマイク</td><td>MacBook Airのマイク</td><td>MacBook Airのマイク</td></tr>
+            <tr><td>ページ：話し手2の入力</td><td>使わない</td><td><strong>BlackHole 2ch</strong></td><td><strong>BlackHole 2ch</strong></td></tr>
+          </table>
+          </div>
+          <p class="muted">AIの声をZoom配信にも載せたい場合は、Zoomのマイクを「配信用マイク（自分＋AI）」にします（動作は検証中）。ChatGPT側のマイクは MacBook Airのマイク にしてください。</p>
           <h3>一人で使う場合（Mac・Windows対応）</h3>
           <ol class="guide">
             <li>このページをChromeの独立したタブで開きます。</li>
