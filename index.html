@@ -948,12 +948,12 @@
 
         // wavy ring line around the circle: radius wobbles with a randomly wandering amplitude
         function wavyRingPath(t, amp, phase){
-          var N = 48, pts = [], k, th;
+          var N = 120, pts = [], k, th;
           var baseR = R + 16;
           for(k=0;k<N;k++){
             th = (k/N) * Math.PI * 2;
-            var rr = baseR + amp * Math.sin(3*th + t*1.7 + phase)
-                           + amp * 0.6 * Math.sin(5*th - t*2.3 + phase*1.7);
+            var rr = baseR + amp * Math.sin(15*th + t*1.7 + phase)
+                           + amp * 0.6 * Math.sin(11*th - t*2.3 + phase*1.7);
             pts.push([Math.cos(th) * rr, Math.sin(th) * rr]);
           }
           var d = "";
