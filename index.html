@@ -1051,11 +1051,14 @@
               u.ring.setAttribute("d", gd);
               u.clip.setAttribute("d", gd);
               u.glow.setAttribute("opacity", "0");
-              // wavy line around the circle: the wave height wanders randomly
-              sp.barWait[0] -= 1;
-              if(sp.barWait[0] <= 0){ sp.barTgt[0] = Math.random(); sp.barWait[0] = 3 + Math.floor(Math.random() * 11); }
-              sp.barCur[0] += (sp.barTgt[0] - sp.barCur[0]) * 0.35;
-              var waveAmp = (2 + sp.barCur[0] * 7 + effLvl * 5) * 1.2;
+              // wavy line around the circle: the wave height wanders randomly while speaking,
+              // but stays fixed when silent (the wave pattern itself keeps slowly rotating)
+              if(!quiet){
+                sp.barWait[0] -= 1;
+                if(sp.barWait[0] <= 0){ sp.barTgt[0] = Math.random(); sp.barWait[0] = 3 + Math.floor(Math.random() * 11); }
+                sp.barCur[0] += (sp.barTgt[0] - sp.barCur[0]) * 0.35;
+              }
+              var waveAmp = quiet ? 2.4 : (2 + sp.barCur[0] * 7 + effLvl * 5) * 1.2;
               // fill the band between the photo circle and the wavy line with the ring color
               u.wavy.setAttribute("d", wavyRingPath(t, waveAmp, sp.phase) + " " + circlePath(R));
             } else if(mode === "circle"){
@@ -1068,10 +1071,13 @@
               // down / lower-left / left / upper-left): each block is a filled ring sector from the
               // circle edge outward, and its height (outer radius) wanders randomly
               for(var j=0;j<8;j++){
-                sp.barWait[j] -= 1;
-                if(sp.barWait[j] <= 0){ sp.barTgt[j] = Math.random(); sp.barWait[j] = 3 + Math.floor(Math.random() * 11); }
-                sp.barCur[j] += (sp.barTgt[j] - sp.barCur[j]) * 0.35;
-                var hj = 8 + sp.barCur[j] * (18 + sp.level * 22);
+                // when silent, the blocks stay completely still
+                if(!quiet){
+                  sp.barWait[j] -= 1;
+                  if(sp.barWait[j] <= 0){ sp.barTgt[j] = Math.random(); sp.barWait[j] = 3 + Math.floor(Math.random() * 11); }
+                  sp.barCur[j] += (sp.barTgt[j] - sp.barCur[j]) * 0.35;
+                }
+                var hj = quiet ? 10 : 8 + sp.barCur[j] * (18 + sp.level * 22);
                 var inner = R + 4;
                 var outer = inner + hj;
                 var spanC = 36; // degrees, fixed
