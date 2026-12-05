@@ -187,7 +187,7 @@
             <option value="bars">波形バー（今の動き）</option>
             <option value="wave">波打ちリング（輪だけがゆらゆら）</option>
             <option value="pulse">パルス（ふわっと膨らむ）</option>
-            <option value="circle">丸い波形（8方向の太いブロック）</option>
+            <option value="circle">丸い波形（カラフルな弧がランダムに動く）</option>
             <option value="glow">光るリング（光の強さだけ変わる）</option>
             <option value="gauge">ゲージ（丸の横の目盛りが動く）</option>
           </select>
@@ -467,12 +467,16 @@
           for(var k=0;k<BARS;k++){ barsHtml += '<line class="bar" x1="0" y1="0" x2="0" y2="0" stroke-width="4" stroke-linecap="round"/>'; }
           var gaugeHtml = "";
           for(var g=0;g<20;g++){ gaugeHtml += '<rect class="gseg" x="112" y="' + (-94 + g*9.4).toFixed(1) + '" width="32" height="7.5" rx="2" fill="' + sp.color + '" opacity="0.14"/>'; }
+          var ARC_COLORS = ["#facc15","#f97316","#ef4444","#3b82f6","#06b6d4","#14b8a6","#22c55e","#a3e635"];
+          var arcsHtml = "";
+          for(var a=0;a<8;a++){ arcsHtml += '<path class="arcseg" d="" fill="none" stroke="' + ARC_COLORS[a] + '" stroke-width="14" stroke-linecap="round"/>'; }
           unit.innerHTML =
             '<svg viewBox="-170 -170 340 340" aria-label="' + "話し手" + (i+1) + 'の写真">' +
               '<defs><clipPath id="clip' + i + '"><path id="clipPath' + i + '" d=""/></clipPath></defs>' +
               '<circle id="glow' + i + '" cx="0" cy="0" r="112" fill="' + sp.color + '" opacity="0"/>' +
               '<g id="bars' + i + '">' + barsHtml + '</g>' +
               '<g id="gauge' + i + '" style="display:none">' + gaugeHtml + '</g>' +
+              '<g id="arcs' + i + '" style="display:none">' + arcsHtml + '</g>' +
               '<g clip-path="url(#clip' + i + ')">' +
                 '<circle id="fallback' + i + '" cx="0" cy="0" r="130" fill="#2b3648"/>' +
                 '<text id="initial' + i + '" x="0" y="10" text-anchor="middle" font-size="64" font-weight="900" fill="#ffffff"></text>' +
@@ -496,6 +500,8 @@
             barsG: unit.querySelector("#bars" + i),
             gauge: unit.querySelector("#gauge" + i),
             gsegs: unit.querySelectorAll(".gseg"),
+            arcsG: unit.querySelector("#arcs" + i),
+            arcsegs: unit.querySelectorAll(".arcseg"),
             nameEl: unit.querySelector("#avName" + i),
             roleEl: unit.querySelector("#avRole" + i)
           };
@@ -959,10 +965,12 @@
             var effLvl = quiet ? 0 : lvl;
 
             var mode = reaction || "bars";
-            var showBars = (mode === "bars" || mode === "circle");
+            var showBars = (mode === "bars");
             var showGauge = (mode === "gauge");
+            var showArcs = (mode === "circle");
             u.barsG.style.display = showBars ? "" : "none";
             u.gauge.style.display = showGauge ? "" : "none";
+            u.arcsG.style.display = showArcs ? "" : "none";
 
             if(mode === "bars" || mode === "wave"){
               var bp = blobPath(lvl, t, sp.phase);
@@ -1006,24 +1014,21 @@
               u.ring.setAttribute("d", cd);
               u.clip.setAttribute("d", cd);
               u.glow.setAttribute("opacity", "0");
-              if(sp.analyser){ sp.analyser.getByteFrequencyData(sp.freq); }
-              // 8 thick blocks in 8 directions (up / upper-right / right / lower-right / down / lower-left / left / upper-left),
-              // each driven by one frequency band
-              for(var k=0;k<BARS;k++){
-                var bar2 = u.bars[k];
-                if(k % 6 !== 0){ bar2.setAttribute("opacity", "0"); continue; }
-                var band = k / 6;
-                var bsum = 0, bcnt = 0;
-                for(var b=band*25; b<(band+1)*25 && b<200; b++){ bsum += sp.freq ? sp.freq[b] : 0; bcnt++; }
-                var bv = bcnt ? (bsum / bcnt) / 255 : 0;
-                var th2 = (k/BARS) * Math.PI * 2;
-                var len2 = 4 + bv * (16 + sp.level * 40);
-                var cx1 = Math.cos(th2) * (cr + 9), cy1 = Math.sin(th2) * (cr + 9);
-                var cx2 = Math.cos(th2) * (cr + 9 + len2), cy2 = Math.sin(th2) * (cr + 9 + len2);
-                bar2.setAttribute("stroke-width", "20");
-                bar2.setAttribute("x1", cx1.toFixed(1)); bar2.setAttribute("y1", cy1.toFixed(1));
-                bar2.setAttribute("x2", cx2.toFixed(1)); bar2.setAttribute("y2", cy2.toFixed(1));
-                bar2.setAttribute("opacity", "1");
+              // 8 colorful arc segments around the circle (up / upper-right / right / lower-right /
+              // down / lower-left / left / upper-left), each wandering randomly with the voice
+              var rArc = R + 16;
+              for(var j=0;j<8;j++){
+                sp.barWait[j] -= 1;
+                if(sp.barWait[j] <= 0){ sp.barTgt[j] = Math.random(); sp.barWait[j] = 3 + Math.floor(Math.random() * 11); }
+                sp.barCur[j] += (sp.barTgt[j] - sp.barCur[j]) * 0.35;
+                var av = sp.barCur[j] * clamp(0.2 + sp.level * 1.2, 0, 1);
+                var span = 12 + av * 30; // degrees
+                var ca = (-90 + j * 45) * Math.PI / 180;
+                var half = (span / 2) * Math.PI / 180;
+                var a1 = ca - half, a2 = ca + half;
+                var ax1 = (Math.cos(a1) * rArc).toFixed(1), ay1 = (Math.sin(a1) * rArc).toFixed(1);
+                var ax2 = (Math.cos(a2) * rArc).toFixed(1), ay2 = (Math.sin(a2) * rArc).toFixed(1);
+                u.arcsegs[j].setAttribute("d", "M" + ax1 + "," + ay1 + " A" + rArc + "," + rArc + " 0 0 1 " + ax2 + "," + ay2);
               }
             } else if(mode === "gauge"){
               var gd2 = circlePath(R);
