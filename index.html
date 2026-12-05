@@ -955,6 +955,8 @@
             th = (k/N) * Math.PI * 2;
             var rr = baseR + amp * Math.sin(15*th + t*1.7 + phase)
                            + amp * 0.6 * Math.sin(11*th - t*2.3 + phase*1.7);
+            // never dip inside the photo circle, even when shouting
+            if(rr < R + 4){ rr = R + 4; }
             pts.push([Math.cos(th) * rr, Math.sin(th) * rr]);
           }
           var d = "";
@@ -1053,7 +1055,7 @@
               sp.barWait[0] -= 1;
               if(sp.barWait[0] <= 0){ sp.barTgt[0] = Math.random(); sp.barWait[0] = 3 + Math.floor(Math.random() * 11); }
               sp.barCur[0] += (sp.barTgt[0] - sp.barCur[0]) * 0.35;
-              var waveAmp = (2 + sp.barCur[0] * 7 + effLvl * 5) * 1.5;
+              var waveAmp = (2 + sp.barCur[0] * 7 + effLvl * 5) * 1.2;
               // fill the band between the photo circle and the wavy line with the ring color
               u.wavy.setAttribute("d", wavyRingPath(t, waveAmp, sp.phase) + " " + circlePath(R));
             } else if(mode === "circle"){
