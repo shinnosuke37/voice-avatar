@@ -449,7 +449,7 @@
           var barsHtml = "";
           for(var k=0;k<BARS;k++){ barsHtml += '<line class="bar" x1="0" y1="0" x2="0" y2="0" stroke-width="4" stroke-linecap="round"/>'; }
           var gaugeHtml = "";
-          for(var g=0;g<20;g++){ gaugeHtml += '<rect class="gseg" x="116" y="' + (-94 + g*9.4).toFixed(1) + '" width="16" height="7.5" rx="2" fill="' + sp.color + '" opacity="0.14"/>'; }
+          for(var g=0;g<20;g++){ gaugeHtml += '<rect class="gseg" x="112" y="' + (-94 + g*9.4).toFixed(1) + '" width="32" height="7.5" rx="2" fill="' + sp.color + '" opacity="0.14"/>'; }
           unit.innerHTML =
             '<svg viewBox="-170 -170 340 340" aria-label="' + "話し手" + (i+1) + 'の写真">' +
               '<defs><clipPath id="clip' + i + '"><path id="clipPath' + i + '" d=""/></clipPath></defs>' +
@@ -949,6 +949,9 @@
             else { sp.level += (target - sp.level) * 0.08; }
             var idle = 0.05 + 0.03 * Math.sin(t * 1.3 + sp.phase);
             var lvl = clamp(sp.level + idle * (1 - sp.level), 0, 1);
+            // 無音・環境音だけの時は静止させる（パルス／光るリングのプルプル震え防止）
+            var quiet = sp.level < 0.08;
+            var effLvl = quiet ? 0 : lvl;
 
             var mode = sp.reaction || "bars";
             var showBars = (mode === "bars" || mode === "circle");
@@ -975,22 +978,23 @@
                   var x1 = Math.cos(th) * (baseR + 7), y1 = Math.sin(th) * (baseR + 7);
                   var x2 = Math.cos(th) * (baseR + 7 + len), y2 = Math.sin(th) * (baseR + 7 + len);
                   var bar = u.bars[k];
+                  bar.setAttribute("stroke-width", "4");
                   bar.setAttribute("x1", x1.toFixed(1)); bar.setAttribute("y1", y1.toFixed(1));
                   bar.setAttribute("x2", x2.toFixed(1)); bar.setAttribute("y2", y2.toFixed(1));
                   bar.setAttribute("opacity", "1");
                 }
               }
             } else if(mode === "pulse"){
-              var pr = R * (1 + lvl * 0.10);
+              var pr = R * (1 + effLvl * 0.10);
               var pd = circlePath(pr);
               u.ring.setAttribute("d", pd);
               u.clip.setAttribute("d", pd);
-              u.glow.setAttribute("opacity", (lvl * 0.35).toFixed(2));
+              u.glow.setAttribute("opacity", (effLvl * 0.35).toFixed(2));
             } else if(mode === "glow"){
               var gd = circlePath(R);
               u.ring.setAttribute("d", gd);
               u.clip.setAttribute("d", gd);
-              u.glow.setAttribute("opacity", (lvl * 0.6).toFixed(2));
+              u.glow.setAttribute("opacity", (effLvl * 0.6).toFixed(2));
             } else if(mode === "circle"){
               var cr = R * (1 + lvl * 0.03);
               var cd = circlePath(cr);
@@ -998,15 +1002,20 @@
               u.clip.setAttribute("d", cd);
               u.glow.setAttribute("opacity", "0");
               if(sp.analyser){ sp.analyser.getByteFrequencyData(sp.freq); }
-              // circular waveform: each bar's length follows the real frequency data
+              // 8 thick blocks in 8 directions (up / upper-right / right / lower-right / down / lower-left / left / upper-left),
+              // each driven by one frequency band
               for(var k=0;k<BARS;k++){
-                var th2 = (k/BARS) * Math.PI * 2;
-                var bin = Math.floor((k/BARS) * 180);
-                var fv = sp.freq ? sp.freq[bin] / 255 : 0;
-                var len2 = 3 + fv * (14 + sp.level * 38);
-                var cx1 = Math.cos(th2) * (cr + 7), cy1 = Math.sin(th2) * (cr + 7);
-                var cx2 = Math.cos(th2) * (cr + 7 + len2), cy2 = Math.sin(th2) * (cr + 7 + len2);
                 var bar2 = u.bars[k];
+                if(k % 6 !== 0){ bar2.setAttribute("opacity", "0"); continue; }
+                var band = k / 6;
+                var bsum = 0, bcnt = 0;
+                for(var b=band*25; b<(band+1)*25 && b<200; b++){ bsum += sp.freq ? sp.freq[b] : 0; bcnt++; }
+                var bv = bcnt ? (bsum / bcnt) / 255 : 0;
+                var th2 = (k/BARS) * Math.PI * 2;
+                var len2 = 4 + bv * (16 + sp.level * 40);
+                var cx1 = Math.cos(th2) * (cr + 9), cy1 = Math.sin(th2) * (cr + 9);
+                var cx2 = Math.cos(th2) * (cr + 9 + len2), cy2 = Math.sin(th2) * (cr + 9 + len2);
+                bar2.setAttribute("stroke-width", "20");
                 bar2.setAttribute("x1", cx1.toFixed(1)); bar2.setAttribute("y1", cy1.toFixed(1));
                 bar2.setAttribute("x2", cx2.toFixed(1)); bar2.setAttribute("y2", cy2.toFixed(1));
                 bar2.setAttribute("opacity", "1");
