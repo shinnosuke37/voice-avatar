@@ -280,10 +280,10 @@
         var BARS = 48;
         var speakers = [
           { name:"しんちゃん", role:"", nameColor:"#ffffff", nameShadow:true, nameFont:"gothic", color:"#38bdf8", deviceId:"", photo:null, imgW:0, imgH:0,
-            dx:0, dy:0, zoom:1.15, level:0, phase:0.6,
+            dx:0, dy:0, zoom:1.15, level:0, phase:0.6, reaction:"bars",
             stream:null, analyser:null, freq:null, time:null, status:"未開始" },
           { name:"ゲスト", role:"", nameColor:"#ffffff", nameShadow:true, nameFont:"gothic", color:"#fbbf24", deviceId:"", photo:null, imgW:0, imgH:0,
-            dx:0, dy:0, zoom:1.15, level:0, phase:2.4,
+            dx:0, dy:0, zoom:1.15, level:0, phase:2.4, reaction:"bars",
             stream:null, analyser:null, freq:null, time:null, status:"未開始" }
         ];
         speakers.forEach(function(sp){
@@ -313,7 +313,7 @@
             if(restoredSettings && restoredSettings.spk){
               restoredSettings.spk.forEach(function(sv, i){
                 if(!sv || !speakers[i]) return;
-                ["name","role","nameColor","nameFont","color","deviceId"].forEach(function(k){
+                ["name","role","nameColor","nameFont","color","deviceId","reaction"].forEach(function(k){
                   if(typeof sv[k] === "string") speakers[i][k] = sv[k];
                 });
                 if(typeof sv.nameShadow === "boolean") speakers[i].nameShadow = sv.nameShadow;
@@ -331,7 +331,8 @@
           return {
             spk: speakers.map(function(sp){
               return { name:sp.name, role:sp.role, nameColor:sp.nameColor, nameShadow:sp.nameShadow,
-                nameFont:sp.nameFont, color:sp.color, zoom:sp.zoom, deviceId:sp.deviceId, dx:sp.dx, dy:sp.dy };
+                nameFont:sp.nameFont, color:sp.color, zoom:sp.zoom, deviceId:sp.deviceId, dx:sp.dx, dy:sp.dy,
+                reaction:sp.reaction };
             }),
             title: $("progTitle") ? $("progTitle").value : "",
             theme: $("progTheme") ? $("progTheme").value : "",
@@ -447,11 +448,14 @@
           unit.className = "avatar-unit";
           var barsHtml = "";
           for(var k=0;k<BARS;k++){ barsHtml += '<line class="bar" x1="0" y1="0" x2="0" y2="0" stroke-width="4" stroke-linecap="round"/>'; }
+          var gaugeHtml = "";
+          for(var g=0;g<20;g++){ gaugeHtml += '<rect class="gseg" x="116" y="' + (-94 + g*9.4).toFixed(1) + '" width="16" height="7.5" rx="2" fill="' + sp.color + '" opacity="0.14"/>'; }
           unit.innerHTML =
             '<svg viewBox="-170 -170 340 340" aria-label="' + "話し手" + (i+1) + 'の写真">' +
               '<defs><clipPath id="clip' + i + '"><path id="clipPath' + i + '" d=""/></clipPath></defs>' +
               '<circle id="glow' + i + '" cx="0" cy="0" r="112" fill="' + sp.color + '" opacity="0"/>' +
               '<g id="bars' + i + '">' + barsHtml + '</g>' +
+              '<g id="gauge' + i + '" style="display:none">' + gaugeHtml + '</g>' +
               '<g clip-path="url(#clip' + i + ')">' +
                 '<circle id="fallback' + i + '" cx="0" cy="0" r="130" fill="#2b3648"/>' +
                 '<text id="initial' + i + '" x="0" y="10" text-anchor="middle" font-size="64" font-weight="900" fill="#ffffff"></text>' +
@@ -472,6 +476,9 @@
             fallback: unit.querySelector("#fallback" + i),
             initial: unit.querySelector("#initial" + i),
             bars: unit.querySelectorAll(".bar"),
+            barsG: unit.querySelector("#bars" + i),
+            gauge: unit.querySelector("#gauge" + i),
+            gsegs: unit.querySelectorAll(".gseg"),
             nameEl: unit.querySelector("#avName" + i),
             roleEl: unit.querySelector("#avRole" + i)
           };
@@ -499,6 +506,7 @@
           u.ring.setAttribute("stroke", sp.color);
           u.glow.setAttribute("fill", sp.color);
           for(var k=0;k<u.bars.length;k++){ u.bars[k].setAttribute("stroke", sp.color); }
+          for(var g=0;g<u.gsegs.length;g++){ u.gsegs[g].setAttribute("fill", sp.color); }
           layoutPhoto(i);
           updateStateLabel(i);
         }
@@ -577,6 +585,15 @@
               '<div class="grow"><label class="f" for="zoom' + i + '">写真の大きさ</label>' +
               '<input type="range" id="zoom' + i + '" min="1" max="2.4" step="0.05" value="' + sp.zoom + '" /></div>' +
             '</div>' +
+            '<label class="f" for="reaction' + i + '">リアクション（声への反応の動き）</label>' +
+            '<select id="reaction' + i + '">' +
+              '<option value="bars"' + (sp.reaction==="bars" ? " selected" : "") + '>波形バー（今の動き）</option>' +
+              '<option value="wave"' + (sp.reaction==="wave" ? " selected" : "") + '>波打ちリング（輪だけがゆらゆら）</option>' +
+              '<option value="pulse"' + (sp.reaction==="pulse" ? " selected" : "") + '>パルス（ふわっと膨らむ）</option>' +
+              '<option value="circle"' + (sp.reaction==="circle" ? " selected" : "") + '>丸い波形（円の周りの波形）</option>' +
+              '<option value="glow"' + (sp.reaction==="glow" ? " selected" : "") + '>光るリング（光の強さだけ変わる）</option>' +
+              '<option value="gauge"' + (sp.reaction==="gauge" ? " selected" : "") + '>ゲージ（丸の横の目盛りが動く）</option>' +
+            '</select>' +
             '<label class="f" for="dev' + i + '">音声入力（マイク）</label>' +
             '<select id="dev' + i + '"><option value="">既定のマイク</option></select>' +
             '<p class="muted" style="margin:2px 0 0;">' + (i===0
@@ -609,6 +626,9 @@
             speakers[i].color = e.target.value;
             $("dot" + i).style.background = e.target.value;
             refreshAvatarMeta(i);
+          });
+          $("reaction" + i).addEventListener("change", function(e){
+            speakers[i].reaction = e.target.value;
           });
           $("zoom" + i).addEventListener("input", function(e){
             speakers[i].zoom = parseFloat(e.target.value);
@@ -915,6 +935,10 @@
           return clamp(rms * 3.2 * sensitivity, 0, 1);
         }
 
+        function circlePath(r){
+          return "M" + (-r).toFixed(1) + ",0 a" + r.toFixed(1) + "," + r.toFixed(1) + " 0 1,0 " + (2*r).toFixed(1) + ",0 a" + r.toFixed(1) + "," + r.toFixed(1) + " 0 1,0 " + (-2*r).toFixed(1) + ",0 Z";
+        }
+
         function drawFrame(ts){
           var t = ts / 1000;
           for(var i=0;i<2;i++){
@@ -926,27 +950,77 @@
             var idle = 0.05 + 0.03 * Math.sin(t * 1.3 + sp.phase);
             var lvl = clamp(sp.level + idle * (1 - sp.level), 0, 1);
 
-            var bp = blobPath(lvl, t, sp.phase);
-            u.ring.setAttribute("d", bp.d);
-            u.clip.setAttribute("d", bp.d);
-            u.glow.setAttribute("opacity", "0");
+            var mode = sp.reaction || "bars";
+            var showBars = (mode === "bars" || mode === "circle");
+            var showGauge = (mode === "gauge");
+            u.barsG.style.display = showBars ? "" : "none";
+            u.gauge.style.display = showGauge ? "" : "none";
 
-            // waveform bars: each bar moves on its own random walk, scaled by voice level
-            for(var k=0;k<BARS;k++){
-              var th = (k/BARS) * Math.PI * 2;
-              var pt = bp.pts[Math.round(k/BARS * 64) % 64];
-              var baseR = Math.sqrt(pt[0]*pt[0] + pt[1]*pt[1]);
-              sp.barWait[k] -= 1;
-              if(sp.barWait[k] <= 0){ sp.barTgt[k] = Math.random(); sp.barWait[k] = 3 + Math.floor(Math.random() * 11); }
-              sp.barCur[k] += (sp.barTgt[k] - sp.barCur[k]) * 0.35;
-              var v = sp.barCur[k] * clamp(0.2 + sp.level * 1.2, 0, 1);
-              var len = 3 + v * (12 + sp.level * 40) + sp.level * 3;
-              var x1 = Math.cos(th) * (baseR + 7), y1 = Math.sin(th) * (baseR + 7);
-              var x2 = Math.cos(th) * (baseR + 7 + len), y2 = Math.sin(th) * (baseR + 7 + len);
-              var bar = u.bars[k];
-              bar.setAttribute("x1", x1.toFixed(1)); bar.setAttribute("y1", y1.toFixed(1));
-              bar.setAttribute("x2", x2.toFixed(1)); bar.setAttribute("y2", y2.toFixed(1));
-              bar.setAttribute("opacity", "1");
+            if(mode === "bars" || mode === "wave"){
+              var bp = blobPath(lvl, t, sp.phase);
+              u.ring.setAttribute("d", bp.d);
+              u.clip.setAttribute("d", bp.d);
+              u.glow.setAttribute("opacity", "0");
+              if(mode === "bars"){
+                // waveform bars: each bar moves on its own random walk, scaled by voice level
+                for(var k=0;k<BARS;k++){
+                  var th = (k/BARS) * Math.PI * 2;
+                  var pt = bp.pts[Math.round(k/BARS * 64) % 64];
+                  var baseR = Math.sqrt(pt[0]*pt[0] + pt[1]*pt[1]);
+                  sp.barWait[k] -= 1;
+                  if(sp.barWait[k] <= 0){ sp.barTgt[k] = Math.random(); sp.barWait[k] = 3 + Math.floor(Math.random() * 11); }
+                  sp.barCur[k] += (sp.barTgt[k] - sp.barCur[k]) * 0.35;
+                  var v = sp.barCur[k] * clamp(0.2 + sp.level * 1.2, 0, 1);
+                  var len = 3 + v * (12 + sp.level * 40) + sp.level * 3;
+                  var x1 = Math.cos(th) * (baseR + 7), y1 = Math.sin(th) * (baseR + 7);
+                  var x2 = Math.cos(th) * (baseR + 7 + len), y2 = Math.sin(th) * (baseR + 7 + len);
+                  var bar = u.bars[k];
+                  bar.setAttribute("x1", x1.toFixed(1)); bar.setAttribute("y1", y1.toFixed(1));
+                  bar.setAttribute("x2", x2.toFixed(1)); bar.setAttribute("y2", y2.toFixed(1));
+                  bar.setAttribute("opacity", "1");
+                }
+              }
+            } else if(mode === "pulse"){
+              var pr = R * (1 + lvl * 0.10);
+              var pd = circlePath(pr);
+              u.ring.setAttribute("d", pd);
+              u.clip.setAttribute("d", pd);
+              u.glow.setAttribute("opacity", (lvl * 0.35).toFixed(2));
+            } else if(mode === "glow"){
+              var gd = circlePath(R);
+              u.ring.setAttribute("d", gd);
+              u.clip.setAttribute("d", gd);
+              u.glow.setAttribute("opacity", (lvl * 0.6).toFixed(2));
+            } else if(mode === "circle"){
+              var cr = R * (1 + lvl * 0.03);
+              var cd = circlePath(cr);
+              u.ring.setAttribute("d", cd);
+              u.clip.setAttribute("d", cd);
+              u.glow.setAttribute("opacity", "0");
+              if(sp.analyser){ sp.analyser.getByteFrequencyData(sp.freq); }
+              // circular waveform: each bar's length follows the real frequency data
+              for(var k=0;k<BARS;k++){
+                var th2 = (k/BARS) * Math.PI * 2;
+                var bin = Math.floor((k/BARS) * 180);
+                var fv = sp.freq ? sp.freq[bin] / 255 : 0;
+                var len2 = 3 + fv * (14 + sp.level * 38);
+                var cx1 = Math.cos(th2) * (cr + 7), cy1 = Math.sin(th2) * (cr + 7);
+                var cx2 = Math.cos(th2) * (cr + 7 + len2), cy2 = Math.sin(th2) * (cr + 7 + len2);
+                var bar2 = u.bars[k];
+                bar2.setAttribute("x1", cx1.toFixed(1)); bar2.setAttribute("y1", cy1.toFixed(1));
+                bar2.setAttribute("x2", cx2.toFixed(1)); bar2.setAttribute("y2", cy2.toFixed(1));
+                bar2.setAttribute("opacity", "1");
+              }
+            } else if(mode === "gauge"){
+              var gd2 = circlePath(R);
+              u.ring.setAttribute("d", gd2);
+              u.clip.setAttribute("d", gd2);
+              u.glow.setAttribute("opacity", "0");
+              // 20-segment vertical gauge beside the circle, filled from the bottom
+              var lit = Math.round(lvl * 20);
+              for(var g2=0; g2<20; g2++){
+                u.gsegs[g2].setAttribute("opacity", (g2 >= 20 - lit) ? "1" : "0.14");
+              }
             }
             var meter = $("meter" + i);
             if(meter){ meter.style.width = Math.round(sp.level * 100) + "%"; }
